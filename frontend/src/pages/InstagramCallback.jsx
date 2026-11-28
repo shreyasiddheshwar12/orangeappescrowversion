@@ -11,10 +11,13 @@ const InstagramCallback = () => {
   const { user } = useAuth();
 
   useEffect(() => {
+    const back = sessionStorage.getItem('orange_ig_return');
+    const home = back || (user?.role === 'creator' ? '/onboarding/creator' : '/onboarding/business');
     const finish = async () => {
+      sessionStorage.removeItem('orange_ig_return');
       if (searchParams.get('instagram') === 'error') {
         toast.error(searchParams.get('reason') || 'Instagram connection failed.');
-        navigate(user?.role === 'creator' ? '/onboarding/creator' : '/onboarding/business', { replace: true });
+        navigate(home, { replace: true });
         return;
       }
 
@@ -26,7 +29,7 @@ const InstagramCallback = () => {
       } catch (error) {
         toast.error(error.message || 'Instagram connection failed.');
       } finally {
-        navigate(user?.role === 'creator' ? '/onboarding/creator' : '/onboarding/business', { replace: true });
+        navigate(home, { replace: true });
       }
     };
 

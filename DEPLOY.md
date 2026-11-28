@@ -66,21 +66,51 @@ The admin account handles disputes. There is no demo data and no demo passwords 
 
 ## 6. Payments: Razorpay
 
-Live payments stay off until this is done. Orange will not use simulated payments in production.
+Orange never uses simulated payments in production. Start with **test keys**: everything works end to end and no real money moves.
 
-1. In Razorpay, complete **account activation** (KYC). Razorpay checks that your site has Terms, Privacy, Refunds and Contact pages; they are at `/terms`, `/privacy`, `/refunds` and `/contact`.
-2. Switch to **Live Mode** → **API Keys** → generate keys. Put them in Render as `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
-3. **Webhooks** → add `<Render address>/api/payments/razorpay/webhook` with events `payment.captured`, `payment.failed` and `order.paid`. Put the webhook secret in Render as `RAZORPAY_WEBHOOK_SECRET`.
-4. To pay creators out automatically, ask Razorpay to enable **Route**, then onboard each creator as a linked account.
+**Test mode (today, no KYC needed)**
 
-## 7. Instagram login (optional)
+1. Sign up at https://dashboard.razorpay.com. Make sure the toggle at the top says **Test Mode**.
+2. **Account & Settings** → **API Keys** → **Generate Test Key**. Copy the Key ID (starts with `rzp_test_`) and the Key Secret. The secret is shown only once.
+3. In Render → your service → **Environment**, add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, and set `PAYMENT_PROVIDER` to `razorpay`. Save; Render redeploys.
+4. **Account & Settings** → **Webhooks** → **Add New Webhook**:
+   - Webhook URL: `<Render address>/api/payments/razorpay/webhook`
+   - Secret: type any long random text and also save it in Render as `RAZORPAY_WEBHOOK_SECRET`
+   - Active events: `payment.captured`, `payment.failed`, `order.paid`
+5. Try it: as a business, send a request to a creator; as the creator, accept; as the business, press **Pay**. In the Razorpay window pick **Card** and use `4111 1111 1111 1111`, any future expiry, any CVV, any name, and press **Success** on the test bank page. Or pick **UPI** and enter `success@razorpay`.
+6. The collaboration moves to Paid, chat unlocks, and the payment shows under **Transactions** in Razorpay.
 
-Creators can use Orange without it, but their profiles show as unverified.
+**Live mode (real money)**
 
-1. Create an app at https://developers.facebook.com with **Instagram API with Instagram Login**.
-2. Add the redirect URI `<Render address>/api/auth/instagram/callback`.
-3. Put the app ID and secret in Render as `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`.
-4. Meta needs to review the app before people outside your test users can connect.
+1. Complete **account activation** (KYC). Razorpay checks that your site has Terms, Privacy, Refunds and Contact pages; they are at `/terms`, `/privacy`, `/refunds` and `/contact`.
+2. Switch to **Live Mode**, generate live keys, and replace the two keys in Render. Add the same webhook again in Live Mode (webhooks are separate per mode).
+3. Creator payouts: until Razorpay enables **Route** for your account, completed collaborations show "payout pending" and you pay the creator yourself from the Razorpay balance. Once Route is on, onboard each creator as a linked account and payouts release automatically.
+
+## 7. Instagram: connect, stats and media kit
+
+Creators connect their Instagram so brands see real numbers: followers, engagement rate, average likes and reel views, 28-day reach, audience cities, ages and gender, and top posts. Orange reads these from Instagram's official API, with the creator's permission. The creator's account must be a **Business** or **Creator** account (Instagram app → Settings → Account type and tools → Switch to professional account).
+
+**Create the Meta app (about 15 minutes)**
+
+1. Go to https://developers.facebook.com → **My Apps** → **Create App**.
+2. Use case: **Manage messaging & content on Instagram**. App type, if asked: **Business**. Name it "Orange" and finish.
+3. In the app, open **Instagram** → **API setup with Instagram business login**.
+4. Under **Set up Instagram business login** → **Business login settings**, in **OAuth redirect URIs** paste `<Render address>/api/auth/instagram/callback` exactly (for example `https://orange-backend.onrender.com/api/auth/instagram/callback`). Save.
+5. On the same page copy the **Instagram app ID** and **Instagram app secret** (not the Facebook App ID at the top of the dashboard).
+6. In Render → **Environment**, add `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`. Save; Render redeploys. (`INSTAGRAM_REDIRECT_URI` is worked out from `BACKEND_PUBLIC_URL`, so you don't need to set it.)
+7. **App settings** → **Basic**: set Privacy Policy URL to `<Vercel address>/privacy`, Terms of Service URL to `<Vercel address>/terms`, and User data deletion to `<Vercel address>/contact`. Save.
+
+**Test it with your own account (works straight away)**
+
+1. In the Meta app → **App roles** → **Roles** → **Add People** → **Instagram Tester**, and enter the Instagram username.
+2. On that Instagram account, open instagram.com → **Settings** → **Apps and websites** → **Tester invites** → **Accept**.
+3. Log in to Orange as that creator → dashboard → **Connect Instagram** → allow. About a minute later the Instagram card on the dashboard shows the numbers. Press **Refresh** any time.
+
+**Open it to every creator**
+
+While the app is in Development mode only testers can connect. To let anyone connect, in the Meta app go to **App Review** → **Permissions and features**, request `instagram_business_basic` and `instagram_business_manage_insights`, complete **Business verification**, and record the short screen video Meta asks for (connect Instagram, then show the media kit). Approval usually takes a few days. Then switch the app to **Live**.
+
+Audience cities, ages and gender only appear for accounts with 100+ followers, and reach and views need the insights permission. Until those are available the media kit says what's missing instead of guessing.
 
 ## 8. Before you tell anyone
 

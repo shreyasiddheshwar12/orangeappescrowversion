@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Instagram, MapPin, Users, ArrowLeft, Send, Loader2, Lock, Unlock, Star, Play, Languages } from 'lucide-react';
+import { Instagram, MapPin, Users, ArrowLeft, Send, Loader2, Lock, Unlock, Star, Play, Languages, Download } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
@@ -9,7 +9,8 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import { Switch } from '../../components/ui/switch';
-import { marketplaceAPI, campaignAPI, getErrorMessage } from '../../lib/api';
+import { marketplaceAPI, campaignAPI, instagramAPI, getErrorMessage } from '../../lib/api';
+import MediaKit from '../../components/orange/MediaKit';
 import { useAuth } from '../../lib/auth';
 import { toast } from 'sonner';
 import TrustScore from '../../components/orange/TrustScore';
@@ -28,6 +29,7 @@ const CreatorProfile = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [kit, setKit] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -35,6 +37,7 @@ const CreatorProfile = () => {
       const res = await marketplaceAPI.getCreator(id);
       setCreator(res.data);
       setError('');
+      instagramAPI.mediaKit(id).then((k) => setKit(k.data)).catch(() => setKit(null));
     } catch (e) {
       setError(getErrorMessage(e, 'Creator not found'));
     } finally {
@@ -140,12 +143,22 @@ const CreatorProfile = () => {
 
         <TrustScore kind="creator" profileId={creator.id} />
 
-        <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Stat label="Followers" value={creator.followersCount ? formatCount(creator.followersCount) : 'Not shared'} icon={Users} />
-          <Stat label="Engagement" value={creator.engagementMeasured ? `${creator.engagementRate}%` : 'Not measured yet'} />
-          <Stat label="Rating" value={creator.rating ? `${creator.rating.toFixed(1)} / 5` : 'No ratings yet'} icon={Star} />
-          <Stat label="Completed on Orange" value={String(creator.totalCollabs || 0)} />
-        </section>
+        {kit?.stats ? (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-heading font-semibold">Media kit</h2>
+              <Button variant="outline" size="sm" onClick={() => navigate(`/media-kit/${creator.id}`)} data-testid="open-media-kit"><Download className="w-4 h-4 mr-2" />Download media kit</Button>
+            </div>
+            <MediaKit kit={kit} showRates={false} />
+          </section>
+        ) : (
+          <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Stat label="Followers" value={creator.followersCount ? formatCount(creator.followersCount) : 'Not shared'} icon={Users} />
+            <Stat label="Engagement" value={creator.engagementMeasured ? `${creator.engagementRate}%` : 'Not measured yet'} />
+            <Stat label="Rating" value={creator.rating ? `${creator.rating.toFixed(1)} / 5` : 'No ratings yet'} icon={Star} />
+            <Stat label="Completed on Orange" value={String(creator.totalCollabs || 0)} />
+          </section>
+        )}
 
         <section className="space-y-3">
           <h2 className="text-xl font-heading font-semibold">Rates</h2>

@@ -114,6 +114,9 @@ export const instagramAPI = {
   connect: () => api.get('/auth/instagram/connect'),
   status: () => api.get('/auth/instagram/status'),
   disconnect: () => api.post('/auth/instagram/disconnect'),
+  myStats: () => api.get('/creator/instagram/stats'),
+  refresh: () => api.post('/creator/instagram/refresh'),
+  mediaKit: (profileId) => api.get(`/marketplace/creators/${profileId}/media-kit`),
 };
 export const uploadAPI = {
   uploadFile: (file) => {

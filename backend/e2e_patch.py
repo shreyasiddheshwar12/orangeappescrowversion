@@ -135,6 +135,9 @@ def _patch_server(server):
                 {"$set": fields},
                 upsert=False,
             )
+        if user and user.get("role") == "creator":
+            from orange.routes_instagram import spawn_refresh
+            spawn_refresh(lambda: db, state_doc["userId"])  # pull followers, engagement, audience
         return RedirectResponse(f"{server.FRONTEND_URL}/instagram/callback?instagram=connected")
 
     async def instagram_status(current_user=server.Depends(server.get_current_user)):
