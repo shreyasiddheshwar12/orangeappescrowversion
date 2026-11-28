@@ -37,7 +37,7 @@ const MediaKitPage = () => {
           </div>
           <LogoMark size={32} />
         </header>
-        <MediaKit kit={kit} />
+        <MediaKit kit={kit} explainOpen />
         <p className="text-xs text-muted-foreground">Book this creator safely on Orange: payment is held until the content is live.</p>
       </main>
     </div>
