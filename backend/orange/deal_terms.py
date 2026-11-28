@@ -112,4 +112,47 @@ def deal_fields(campaign: dict) -> dict:
         "adCode": campaign.get("adCode"),
         "adCodeAddedAt": campaign.get("adCodeAddedAt"),
         "asci": asci_label(campaign.get("campaignType", "paid"), fmt),
+        "perRedemption": campaign.get("perRedemption") or 0,
+        "redemptionCap": campaign.get("redemptionCap") or 0,
+        "bonusPool": campaign.get("bonusPool") or 0,
+        "bonusStatus": campaign.get("bonusStatus"),
+        "bonusWindowEndsAt": campaign.get("bonusWindowEndsAt"),
+        "bonusRedemptions": campaign.get("bonusRedemptions"),
+        "bonusCreatorAmount": campaign.get("bonusCreatorAmount"),
+        "bonusRefund": campaign.get("bonusRefund"),
+        "bonusPayoutStatus": campaign.get("bonusPayoutStatus"),
     }
+
+
+# Pay per redeemed offer. The business funds the most it could owe up front
+# (amount per redemption x the cap), so Orange can pay the creator without chasing anyone.
+# Redemptions count from payment until REDEMPTION_WINDOW_DAYS after the content is approved.
+# Whatever isn't earned goes back to the business.
+REDEMPTION_WINDOW_DAYS = 30
+MAX_REDEMPTION_CAP = 500
+
+
+def redemption_terms(deliverable_format: str, per_redemption: float, cap: int) -> tuple[float, int, float]:
+    """Check the pay-per-redemption option. Returns (amount each, cap, pool held in escrow)."""
+    per_redemption = round(float(per_redemption or 0), 2)
+    cap = int(cap or 0)
+    if per_redemption <= 0 and cap <= 0:
+        return 0.0, 0, 0.0
+    if per_redemption <= 0:
+        raise DealTermsError("Set the amount the creator earns for each redeemed offer")
+    if cap < 1 or cap > MAX_REDEMPTION_CAP:
+        raise DealTermsError(f"Set the most redemptions you'll pay for, between 1 and {MAX_REDEMPTION_CAP}")
+    if deliverable_format == "ugc_only":
+        raise DealTermsError("Pay per redemption needs the creator to post and share the code, so it doesn't work with video only")
+    return per_redemption, cap, round(per_redemption * cap, 2)
+
+
+def redemption_window_end(approved_at: datetime) -> str:
+    return (approved_at + timedelta(days=REDEMPTION_WINDOW_DAYS)).isoformat()
+
+
+def bonus_split(redemptions: int, per_redemption: float, cap: int, pool: float, commission_percent: float) -> dict:
+    counted = min(int(redemptions), int(cap))
+    earned = round(counted * per_redemption, 2)
+    commission = round(earned * commission_percent / 100, 2)
+    return {"counted": counted, "earned": earned, "commission": commission, "creatorAmount": round(earned - commission, 2), "refund": round(pool - earned, 2)}

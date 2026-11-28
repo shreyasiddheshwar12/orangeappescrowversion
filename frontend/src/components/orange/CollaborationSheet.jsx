@@ -8,6 +8,7 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import StatusPill from './StatusPill';
 import TrackingCard from './TrackingCard';
+import BonusCard from './BonusCard';
 import ProtectionNote from './ProtectionNote';
 import { STATUS_META, LIFECYCLE, TYPE_LABEL, counterpartName, counterpartInstagram, nextStep } from '../../lib/collaborations';
 import { formatINR } from '../../lib/format';
@@ -192,6 +193,8 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
             </div>
           )}
 
+          {collab.bonusPool > 0 && collab.status !== 'cancelled' && <BonusCard collab={collab} isBrand={role === 'business'} onSettle={actions.settleBonus} busy={busy} />}
+
           {TRACKABLE.includes(collab.status) && <TrackingCard campaignId={collab.id} isBrand={role === 'business'} />}
 
           {/* Money */}
@@ -200,7 +203,8 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
               <>
                 <Row label="Creator fee">{formatINR(collab.budget)}</Row>
                 {collab.usageRightsFee > 0 && <Row label="Usage rights">{formatINR(collab.usageRightsFee)}</Row>}
-                {collab.usageRightsFee > 0 && <Row label="Paid into Orange">{formatINR(collab.escrowAmount)}</Row>}
+                {collab.bonusPool > 0 && <Row label="Redemption bonus (held)">{formatINR(collab.bonusPool)}</Row>}
+                {(collab.usageRightsFee > 0 || collab.bonusPool > 0) && <Row label="Paid into Orange">{formatINR(collab.escrowAmount)}</Row>}
                 <Row label="Orange commission (10%)">{formatINR(collab.platformCommission)}</Row>
                 <Row label="Creator receives">{formatINR(collab.creatorPayout)}</Row>
                 <Row label="Payment">{collab.status === 'completed' ? 'Released' : collab.paymentStatus === 'paid' ? 'Held by Orange' : 'Not paid yet'}</Row>
@@ -210,6 +214,7 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
               <>
                 <Row label="Product or service value">{formatINR(collab.productValue)}</Row>
                 <Row label="Orange barter fee">{formatINR(collab.barterFee)}</Row>
+                {collab.bonusPool > 0 && <Row label="Redemption bonus (held)">{formatINR(collab.bonusPool)}</Row>}
                 <Row label="Fee">{collab.paymentStatus === 'paid' ? 'Paid' : 'Not paid yet'}</Row>
               </>
             )}
