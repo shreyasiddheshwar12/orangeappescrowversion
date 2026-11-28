@@ -31,6 +31,20 @@ def _now():
     return datetime.now(timezone.utc)
 
 
+async def _cloudinary_upload(data: bytes, kind: str, name: str) -> tuple[str, str]:
+    import cloudinary.uploader  # reads CLOUDINARY_URL from the environment
+
+    try:
+        result = await asyncio.to_thread(
+            cloudinary.uploader.upload, data, resource_type=kind, folder="orange", public_id=Path(name).stem, overwrite=False
+        )
+    except Exception:
+        raise HTTPException(status_code=502, detail="Upload failed. Please try again.")
+    url = result["secure_url"]
+    thumb = url.rsplit(".", 1)[0] + ".jpg" if kind == "video" else url
+    return url, thumb
+
+
 def _remove_routes(app, path: str, methods: set[str]):
     app.router.routes[:] = [
         route for route in app.router.routes
@@ -171,12 +185,16 @@ def _patch_server(server):
         if suffix not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".mov", ".webm"}:
             suffix = ".bin"
         name = f"{uuid.uuid4().hex}{suffix}"
+        kind = "video" if file.content_type.startswith("video/") else "image"
+        if os.environ.get("CLOUDINARY_URL"):
+            # Hosted file storage, so uploads survive restarts on hosts without a persistent disk.
+            url, thumb = await _cloudinary_upload(data, kind, name)
+            return {"url": url, "type": kind, "thumbnailUrl": thumb, "filename": file.filename, "size": len(data)}
         target = upload_dir / name
         target.write_bytes(data)
         base = server.FRONTEND_URL
         # BACKEND_PUBLIC_URL is optional; localhost fallback is correct for local dev.
         public_base = os.environ.get("BACKEND_PUBLIC_URL", "http://localhost:8000")
-        kind = "video" if file.content_type.startswith("video/") else "image"
         url = f"{public_base.rstrip('/')}/uploads/{name}"
         return {"url": url, "type": kind, "thumbnailUrl": url, "filename": file.filename, "size": len(data)}
 

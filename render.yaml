@@ -6,15 +6,11 @@ services:
     runtime: python
     rootDir: backend
     region: singapore
-    plan: starter            # paid plan: needed for the persistent uploads disk below
+    plan: free               # sleeps after 15 idle minutes; upgrade to starter to keep it always on
     buildCommand: pip install -r requirements.txt
     # One process on purpose: login and redeem rate limits are counted in memory.
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
     healthCheckPath: /api/health
-    disk:
-      name: orange-uploads
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
@@ -24,8 +20,8 @@ services:
         generateValue: true
       - key: SEED_ENABLED
         value: "false"
-      - key: UPLOAD_DIR
-        value: /var/data/uploads
+      - key: CLOUDINARY_URL       # free Cloudinary account: Dashboard > API Environment variable (cloudinary://...)
+        sync: false
       - key: DB_NAME
         value: orange
       - key: MONGO_URL            # MongoDB Atlas connection string (mongodb+srv://...)
