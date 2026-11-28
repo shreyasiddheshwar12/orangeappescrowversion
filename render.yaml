@@ -42,7 +42,13 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
-      - key: INSTAGRAM_APP_ID
+      - key: META_APP_ID  # Meta apps created from late 2026 (Unified login)
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: META_LOGIN_CONFIG_ID
+        sync: false
+      - key: INSTAGRAM_APP_ID  # older Meta apps (Instagram login) only
         sync: false
       - key: INSTAGRAM_APP_SECRET
         sync: false
