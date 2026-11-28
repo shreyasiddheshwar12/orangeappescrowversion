@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 
-from . import tracking, trust
+from . import hardening, tracking, trust
 
 
 class OfferUpdate(BaseModel):
@@ -61,11 +61,12 @@ def build_router(*, get_db: Callable, get_current_user: Callable, ensure_party: 
         return await get_tracking(campaign_id, user)
 
     @r.get("/r/{slug}")
-    async def follow(slug: str):
+    async def follow(slug: str, request: Request):
         t = await get_db().tracking_links.find_one({"slug": slug}, {"_id": 0})
         if not t:
             raise HTTPException(status_code=404, detail="Link not found")
-        await tracking.record(get_db(), t, "click")
+        # Count each visitor once per 30 minutes so refreshing or bots can't inflate visits.
+        await tracking.record_click(get_db(), t, hardening.visitor_id(request, slug))
         return RedirectResponse(f"{frontend_url().rstrip('/')}/o/{slug}", status_code=302)
 
     @r.get("/r/{slug}/qr.svg")
@@ -85,7 +86,7 @@ def build_router(*, get_db: Callable, get_current_user: Callable, ensure_party: 
         b = b or {}
         return {"brandName": b.get("brandName", ""), "location": b.get("location", ""), "websiteUrl": b.get("websiteUrl", ""), "offer": t.get("offer", ""), "couponCode": t["couponCode"]}
 
-    @r.post("/tracking/redeem")
+    @r.post("/tracking/redeem", dependencies=[Depends(hardening.redeem_limit)])
     async def redeem(body: Redeem, user=Depends(get_current_user)):
         code = body.code.strip().upper()
         t = await get_db().tracking_links.find_one({"couponCode": code}, {"_id": 0})

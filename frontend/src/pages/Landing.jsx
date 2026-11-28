@@ -61,9 +61,11 @@ const Landing = () => {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-6 text-sm text-ink-500 sm:px-6">
           <p>© {new Date().getFullYear()} Orange</p>
-          <div className="flex gap-5">
-            <Link to="/login" className="hover:text-ink">Log in</Link>
-            <Link to="/signup" className="hover:text-ink">Sign up</Link>
+          <div className="flex flex-wrap justify-end gap-x-5 gap-y-2">
+            <Link to="/terms" className="hover:text-ink">Terms</Link>
+            <Link to="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link to="/refunds" className="hover:text-ink">Refunds</Link>
+            <Link to="/contact" className="hover:text-ink">Contact</Link>
           </div>
         </div>
       </footer>

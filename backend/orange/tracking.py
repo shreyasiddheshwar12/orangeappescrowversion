@@ -9,7 +9,7 @@ import io
 import re
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 TRACKABLE = ["accepted", "payment_pending", "paid", "in_progress", "link_submitted", "link_verified", "completed"]
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L, easy to read aloud
@@ -56,6 +56,18 @@ async def record(db, tracking: dict, kind: str, amount: float | None = None, met
     await db.attribution_events.insert_one(doc)
     doc.pop("_id", None)
     return doc
+
+
+CLICK_DEDUPE_SECONDS = 30 * 60
+
+
+async def record_click(db, tracking: dict, visitor: str) -> bool:
+    """Record a visit unless the same visitor was counted for this link in the last 30 minutes."""
+    since = (datetime.now(timezone.utc) - timedelta(seconds=CLICK_DEDUPE_SECONDS)).isoformat()
+    if await db.attribution_events.find_one({"trackingId": tracking["id"], "type": "click", "meta.visitor": visitor, "createdAt": {"$gte": since}}, {"_id": 1}):
+        return False
+    await record(db, tracking, "click", meta={"visitor": visitor})
+    return True
 
 
 def qr_svg(url: str) -> bytes:

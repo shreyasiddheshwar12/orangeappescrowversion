@@ -155,7 +155,8 @@ def _patch_server(server):
     app.add_api_route("/api/auth/instagram/disconnect", instagram_disconnect, methods=["POST"])
 
     # ---------- Real local uploads ----------
-    upload_dir = Path(server.ROOT_DIR) / "uploads"
+    # On a host whose disk resets on deploy, point UPLOAD_DIR at a persistent disk.
+    upload_dir = Path(os.environ.get("UPLOAD_DIR") or Path(server.ROOT_DIR) / "uploads")
     upload_dir.mkdir(parents=True, exist_ok=True)
     if not any(getattr(r, "path", None) == "/uploads" for r in app.routes):
         app.mount("/uploads", StaticFiles(directory=str(upload_dir)), name="uploads")
