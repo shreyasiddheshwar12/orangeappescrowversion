@@ -83,7 +83,7 @@ const MediaKit = ({ kit, showRates = true }) => {
             ))}
           </div>
         ) : <p className="text-xs text-muted-foreground">No posts to show yet.</p>) : (
-          <p className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="h-3 w-3" />Top posts and the Instagram handle show once the creator accepts your request.</p>
+          <p className="flex items-center gap-2 text-xs text-muted-foreground"><Lock className="h-3 w-3" />Top posts and the Instagram handle show once you pay for a collaboration with this creator.</p>
         )}
       </div>
 
