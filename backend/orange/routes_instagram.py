@@ -34,7 +34,7 @@ def spawn_refresh(get_db: Callable, user_id: str) -> None:
 
 
 def public_kit(stats: dict | None, unlocked: bool) -> dict | None:
-    """What a brand may see. Before the creator accepts, nothing that reveals who they are."""
+    """What a brand may see. Until a paid collaboration is funded, nothing that reveals who they are."""
     if not stats:
         return None
     kit = {k: v for k, v in stats.items() if k not in ("_id", "userId")}
