@@ -55,14 +55,25 @@ def _remove_routes(app, path: str, methods: set[str]):
 
 def _patch_server(server):
     app = server.app
-    db = server.db
+
+    class _LiveDb:
+        """Always use server.db as it is now (tests swap it for an in-memory database)."""
+        def __getattr__(self, name):
+            return getattr(server.db, name)
+
+        def __getitem__(self, name):
+            return server.db[name]
+
+    db = _LiveDb()
 
     # ---------- Instagram OAuth ----------
     async def instagram_connect(current_user=server.Depends(server.get_current_user)):
-        if not server.INSTAGRAM_APP_ID or not server.INSTAGRAM_APP_SECRET:
+        from orange import instagram as ig
+        unified = ig.unified_enabled()
+        if not unified and (not server.INSTAGRAM_APP_ID or not server.INSTAGRAM_APP_SECRET):
             raise HTTPException(
                 status_code=503,
-                detail="Instagram OAuth is not configured. Add INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET to backend/.env.",
+                detail="Instagram isn't set up yet. Add META_APP_ID, META_APP_SECRET and META_LOGIN_CONFIG_ID on the server.",
             )
         state = secrets.token_urlsafe(32)
         await db.instagram_oauth_states.update_one(
@@ -71,6 +82,8 @@ def _patch_server(server):
                       "expiresAt": _now().timestamp() + 600}},
             upsert=True,
         )
+        if unified:
+            return {"authorizationUrl": ig.unified_login_url(state, server.INSTAGRAM_REDIRECT_URI)}
         params = {
             "client_id": server.INSTAGRAM_APP_ID,
             "redirect_uri": server.INSTAGRAM_REDIRECT_URI,
@@ -95,7 +108,11 @@ def _patch_server(server):
             return RedirectResponse(f"{server.FRONTEND_URL}/instagram/callback?instagram=error&reason=expired_state")
         await db.instagram_oauth_states.delete_one({"state": state})
         try:
-            instagram = await asyncio.to_thread(server.exchange_instagram_code, code)
+            from orange import instagram as ig
+            if ig.unified_enabled():
+                instagram = await asyncio.to_thread(ig.exchange_unified_code, code, server.INSTAGRAM_REDIRECT_URI)
+            else:
+                instagram = await asyncio.to_thread(server.exchange_instagram_code, code)
         except Exception as exc:
             server.logger.exception("Instagram OAuth exchange failed")
             reason = re.sub(r"[^a-zA-Z0-9_-]", "_", str(exc))[:180]
@@ -123,6 +140,7 @@ def _patch_server(server):
             "instagramConnectedAt": now,
             "instagramAccountType": instagram.get("accountType"),
             "instagramMediaCount": instagram.get("mediaCount"),
+            "instagramLoginMode": instagram.get("loginMode", "instagram"),
             "followersCount": followers,
             "engagementRate": 0,
         }

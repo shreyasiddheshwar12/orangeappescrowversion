@@ -1,4 +1,4 @@
-"""Creator stats from Instagram's official API (Instagram API with Instagram Login).
+"""Creator stats from Instagram's official API (Unified login for new Meta apps, Instagram login for older ones).
 
 Nothing here scrapes. A creator connects their professional account once, and Orange reads
 their own profile, recent posts and insights with the token they granted. Every number shown
@@ -8,11 +8,14 @@ never estimated.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import os
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from statistics import mean
 from typing import Any, Callable, Optional
+from urllib.parse import urlencode
 
 import requests
 
@@ -32,7 +35,57 @@ def graph_base() -> str:
     return f"https://graph.instagram.com/{version}" if version else "https://graph.instagram.com"
 
 
+# ---------------------------------------------------------------- Unified Login (new Meta apps)
+# Meta apps created from late 2026 only offer "Instagram API with Unified login": a Facebook Login for
+# Business configuration (config_id) that hands back a business system-user token, read on graph.facebook.com.
+
+def unified_settings() -> tuple[str, str, str]:
+    return (os.environ.get("META_APP_ID", "").strip(), os.environ.get("META_APP_SECRET", "").strip(),
+            os.environ.get("META_LOGIN_CONFIG_ID", "").strip())
+
+
+def unified_enabled() -> bool:
+    return all(unified_settings())
+
+
+def fb_base() -> str:
+    return f"https://graph.facebook.com/{os.environ.get('META_GRAPH_VERSION', 'v26.0').strip('/')}"
+
+
+def unified_login_url(state: str, redirect_uri: str) -> str:
+    app_id, _, config_id = unified_settings()
+    return "https://www.facebook.com/dialog/oauth?" + urlencode({
+        "client_id": app_id, "config_id": config_id, "redirect_uri": redirect_uri,
+        "response_type": "code", "state": state, "prompt": "login",
+    })
+
+
+def exchange_unified_code(code: str, redirect_uri: str, get: Optional[Callable[[str, dict], dict]] = None) -> dict:
+    """Swap the login code for a token and find the Instagram account the creator shared."""
+    get = get or _http_get
+    app_id, secret, _ = unified_settings()
+    token_body = get(f"{fb_base()}/oauth/access_token", {
+        "client_id": app_id, "client_secret": secret, "redirect_uri": redirect_uri, "code": code,
+    })
+    token = token_body.get("access_token")
+    if not token:
+        raise InstagramError("Meta did not return an access token")
+    accounts = get(f"{fb_base()}/me/assigned_instagram_accounts", {"fields": "id,username", "access_token": token}).get("data", [])
+    if not accounts:
+        raise InstagramError("No Instagram account was shared. Connect again and tick your Instagram account")
+    account = accounts[0]
+    profile = get(f"{fb_base()}/{account['id']}", {"fields": "username,media_count", "access_token": token})
+    return {
+        "accessToken": token, "expiresIn": token_body.get("expires_in"),
+        "instagramUserId": account["id"], "instagramUsername": profile.get("username") or account.get("username"),
+        "accountType": "BUSINESS", "mediaCount": profile.get("media_count"), "loginMode": "unified",
+    }
+
+
 def _http_get(url: str, params: dict) -> dict:
+    secret = os.environ.get("META_APP_SECRET", "")
+    if "graph.facebook.com" in url and secret and params.get("access_token"):
+        params = {**params, "appsecret_proof": hmac.new(secret.encode(), params["access_token"].encode(), hashlib.sha256).hexdigest()}
     r = requests.get(url, params=params, timeout=20)
     try:
         body = r.json()
@@ -57,19 +110,24 @@ def _parse_time(value: str) -> Optional[datetime]:
 
 # ---------------------------------------------------------------- fetching
 
-def fetch_all(token: str, get: Optional[Callable[[str, dict], dict]] = None) -> dict:
-    """Read everything Orange uses. Missing pieces are collected in `missing`, not raised."""
+def fetch_all(token: str, get: Optional[Callable[[str, dict], dict]] = None, ig_user_id: Optional[str] = None) -> dict:
+    """Read everything Orange uses. Missing pieces are collected in `missing`, not raised.
+
+    With `ig_user_id` (Unified login) the account is read on graph.facebook.com by its id;
+    without it (Instagram login) it is read on graph.instagram.com as /me."""
     get = get or _http_get
-    base = graph_base()
+    if ig_user_id:
+        base, node = fb_base(), f"{fb_base()}/{ig_user_id}"
+        fields = "id,username,name,profile_picture_url,followers_count,follows_count,media_count,biography"
+    else:
+        base, node = graph_base(), f"{graph_base()}/me"
+        fields = "user_id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count,biography"
     missing: list[str] = []
-    profile = get(f"{base}/me", {
-        "fields": "user_id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count,biography",
-        "access_token": token,
-    })
+    profile = get(node, {"fields": fields, "access_token": token})
 
     media: list[dict] = []
     try:
-        page = get(f"{base}/me/media", {
+        page = get(f"{node}/media", {
             "fields": "id,caption,media_type,media_product_type,timestamp,permalink,thumbnail_url,media_url,like_count,comments_count",
             "limit": 30, "access_token": token,
         })
@@ -93,7 +151,7 @@ def fetch_all(token: str, get: Optional[Callable[[str, dict], dict]] = None) -> 
     until = _now()
     since = until - timedelta(days=28)
     try:
-        data = get(f"{base}/me/insights", {
+        data = get(f"{node}/insights", {
             "metric": "reach,accounts_engaged,total_interactions,views", "period": "day", "metric_type": "total_value",
             "since": int(since.timestamp()), "until": int(until.timestamp()), "access_token": token,
         }).get("data", [])
@@ -107,10 +165,10 @@ def fetch_all(token: str, get: Optional[Callable[[str, dict], dict]] = None) -> 
                   "breakdown": breakdown, "timeframe": "this_month", "access_token": token}
         try:
             try:
-                data = get(f"{base}/me/insights", params).get("data", [])
+                data = get(f"{node}/insights", params).get("data", [])
             except InstagramError:
                 params.pop("timeframe")
-                data = get(f"{base}/me/insights", params).get("data", [])
+                data = get(f"{node}/insights", params).get("data", [])
             results = ((((data or [{}])[0].get("total_value") or {}).get("breakdowns") or [{}])[0].get("results")) or []
             audience[breakdown] = [{"label": (r.get("dimension_values") or ["?"])[0], "value": r.get("value", 0)} for r in results]
         except InstagramError:
@@ -224,8 +282,9 @@ async def refresh(db, user_id: str, get: Optional[Callable[[str, dict], dict]] =
         raise InstagramError("Instagram isn't connected.")
 
     # Long-lived tokens last 60 days. Renew once they're a week old so active creators never expire.
+    unified = user.get("instagramLoginMode") == "unified"
     connected = _as_dt(user.get("instagramTokenRefreshedAt") or user.get("instagramConnectedAt"))
-    if connected and _now() - connected > timedelta(days=7):
+    if not unified and connected and _now() - connected > timedelta(days=7):
         try:
             renewed = await asyncio.to_thread(refresh_token, token, get)
             token = renewed.get("access_token") or token
@@ -236,7 +295,7 @@ async def refresh(db, user_id: str, get: Optional[Callable[[str, dict], dict]] =
         except InstagramError:
             pass  # the current token may still work; fetching below reports if it doesn't
 
-    raw = await asyncio.to_thread(fetch_all, token, get)
+    raw = await asyncio.to_thread(fetch_all, token, get, user.get("instagramUserId") if unified else None)
     stats = compute(raw)
     await db.instagram_stats.update_one({"userId": user_id}, {"$set": {"userId": user_id, **stats}}, upsert=True)
     profile_fields = {

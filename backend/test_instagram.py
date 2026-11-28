@@ -123,3 +123,69 @@ def test_refresh_needs_connection(client):
     ct = signup(client, "new@x.com", "creator")
     assert client.post("/api/creator/instagram/refresh", headers=auth(ct)).status_code == 400
     assert client.get("/api/creator/instagram/stats", headers=auth(ct)).json() == {"connected": False, "stats": None}
+
+
+# ---------------------------------------------------------------- Unified login (new Meta apps)
+
+UNIFIED_ENV = {"META_APP_ID": "123", "META_APP_SECRET": "shh", "META_LOGIN_CONFIG_ID": "cfg9"}
+
+
+def fake_facebook_graph(calls):
+    def get(url, params):
+        calls.append((url, params))
+        assert url.startswith("https://graph.facebook.com/")
+        if url.endswith("/oauth/access_token"):
+            assert params["code"] == "abc" and params["client_secret"] == "shh"
+            return {"access_token": "suat"}
+        if url.endswith("/me/assigned_instagram_accounts"):
+            return {"data": [{"id": "1784", "username": "asha.eats"}]}
+        if url.endswith("/1784"):
+            return {**RAW["profile"], "id": "1784"}
+        if url.endswith("/1784/media"):
+            return {"data": [{k: v for k, v in m.items() if k != "insights"} for m in RAW["media"]]}
+        raise instagram.InstagramError("needs insights permission")
+    return get
+
+
+def test_unified_login_url_and_code_exchange(monkeypatch):
+    for k, v in UNIFIED_ENV.items():
+        monkeypatch.setenv(k, v)
+    assert instagram.unified_enabled()
+    url = instagram.unified_login_url("st8", "https://api.x/api/auth/instagram/callback")
+    assert url.startswith("https://www.facebook.com/dialog/oauth?") and "config_id=cfg9" in url and "client_id=123" in url and "state=st8" in url
+    calls = []
+    got = instagram.exchange_unified_code("abc", "https://api.x/api/auth/instagram/callback", fake_facebook_graph(calls))
+    assert got["instagramUserId"] == "1784" and got["instagramUsername"] == "asha.eats" and got["loginMode"] == "unified"
+
+
+def test_unified_stats_read_by_account_id(monkeypatch):
+    calls = []
+    raw = instagram.fetch_all("suat", fake_facebook_graph(calls), ig_user_id="1784")
+    assert raw["profile"]["followers_count"] == 2000 and len(raw["media"]) == 4
+    assert not any(u.endswith("/me") or "/me/media" in u for u, _ in calls)
+
+
+def test_appsecret_proof_added_for_facebook_host(monkeypatch):
+    monkeypatch.setenv("META_APP_SECRET", "shh")
+    seen = {}
+
+    class Resp:
+        status_code = 200
+        def json(self):
+            return {"ok": True}
+
+    monkeypatch.setattr(instagram.requests, "get", lambda url, params, timeout: seen.update(params) or Resp())
+    instagram._http_get("https://graph.facebook.com/v26.0/1784", {"access_token": "suat"})
+    assert len(seen["appsecret_proof"]) == 64
+
+
+def test_connect_uses_unified_login_when_configured(monkeypatch):
+    import app as orange_app
+    for k, v in UNIFIED_ENV.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(server, "db", AsyncMongoMockClient()["orange_ig_unified"])
+    with TestClient(orange_app.app) as c:
+        ct = signup(c, "asha@x.com", "creator")
+        r = c.get("/api/auth/instagram/connect", headers=auth(ct))
+        assert r.status_code == 200, r.text
+        assert r.json()["authorizationUrl"].startswith("https://www.facebook.com/dialog/oauth?")

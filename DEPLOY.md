@@ -92,13 +92,15 @@ Creators connect their Instagram so brands see real numbers: followers, engageme
 
 **Create the Meta app (about 15 minutes)**
 
-1. Go to https://developers.facebook.com → **My Apps** → **Create App**.
-2. Use case: **Manage messaging & content on Instagram**. App type, if asked: **Business**. Name it "Orange" and finish.
-3. In the app, open **Instagram** → **API setup with Instagram business login**.
-4. Under **Set up Instagram business login** → **Business login settings**, in **OAuth redirect URIs** paste `<Render address>/api/auth/instagram/callback` exactly (for example `https://orange-backend.onrender.com/api/auth/instagram/callback`). Save.
-5. On the same page copy the **Instagram app ID** and **Instagram app secret** (not the Facebook App ID at the top of the dashboard).
-6. In Render → **Environment**, add `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`. Save; Render redeploys. (`INSTAGRAM_REDIRECT_URI` is worked out from `BACKEND_PUBLIC_URL`, so you don't need to set it.)
-7. **App settings** → **Basic**: set Privacy Policy URL to `<Vercel address>/privacy`, Terms of Service URL to `<Vercel address>/terms`, and User data deletion to `<Vercel address>/contact`. Save.
+1. Go to https://developers.facebook.com → **My Apps** → **Create App**. Use case: **Manage messaging & content on Instagram**. Name it "Orange".
+2. In the app, open **Use cases** → **Customize** on the Instagram use case → **API setup with Unified login**.
+3. If it asks for a **business portfolio**, click **+ Business portfolio** and create one (free). Use a specific name such as "Orange Collabs India"; Meta rejects single common words.
+4. Step **1. Configure your app** → **Create new configuration**. Choose **Instagram account** as the asset (skip the ad account) and make sure **instagram_basic** and **instagram_manage_insights** are among the permissions. Save and copy the **Configuration ID**.
+5. Under **Redirect URL**, paste `<Render address>/api/auth/instagram/callback` and press **Save**.
+6. **App settings** → **Basic**: copy the **App ID** and **App secret**. Set Privacy Policy URL to `<Vercel address>/privacy`, Terms of Service URL to `<Vercel address>/terms`, and User data deletion to `<Vercel address>/contact`. Save.
+7. In Render → **Environment**, add `META_APP_ID`, `META_APP_SECRET` and `META_LOGIN_CONFIG_ID`. Save; Render redeploys.
+
+Older Meta apps that still show **API setup with Instagram login** can instead set `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET` (the Instagram app ID and secret from that page). If the `META_*` values are set, Orange uses Unified login.
 
 **Test it with your own account (works straight away)**
 
@@ -108,7 +110,7 @@ Creators connect their Instagram so brands see real numbers: followers, engageme
 
 **Open it to every creator**
 
-While the app is in Development mode only testers can connect. To let anyone connect, in the Meta app go to **App Review** → **Permissions and features**, request `instagram_business_basic` and `instagram_business_manage_insights`, complete **Business verification**, and record the short screen video Meta asks for (connect Instagram, then show the media kit). Approval usually takes a few days. Then switch the app to **Live**.
+While the app is in Development mode only testers can connect. To let anyone connect, in the Meta app go to **App Review** → **Permissions and features**, request `instagram_basic` and `instagram_manage_insights`, complete **Business verification**, and record the short screen video Meta asks for (connect Instagram, then show the media kit). Approval usually takes a few days. Then switch the app to **Live**.
 
 Audience cities, ages and gender only appear for accounts with 100+ followers, and reach and views need the insights permission. Until those are available the media kit says what's missing instead of guessing.
 
