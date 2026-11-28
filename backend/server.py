@@ -29,7 +29,11 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 hardening.assert_production_config()
 mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
+try:
+    # Fail fast (5s) instead of 30s so health checks report problems quickly.
+    client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=5000)
+except Exception as exc:
+    raise RuntimeError('Orange cannot use MONGO_URL: ' + hardening.explain_db_error(exc)) from None
 db = client[os.environ['DB_NAME']]
 
 SECRET_KEY = os.environ.get('JWT_SECRET', 'change-me-in-production')
@@ -648,6 +652,7 @@ ops_router=build_ops_router(get_db=lambda: db,get_current_user=get_current_user,
 api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
 app.include_router(api_router)
 app.add_api_route('/api/health',hardening.health_route(lambda: db),methods=['GET'])
+app.add_api_route('/api/live',lambda: {'status':'ok'},methods=['GET'])  # process is up; used by the host's health check
 app.add_middleware(hardening.SecurityHeaders)
 app.add_middleware(CORSMiddleware,allow_origins=CORS_ORIGINS,allow_credentials=True,allow_methods=['*'],allow_headers=['*'])
 @app.on_event('startup')
@@ -659,7 +664,7 @@ async def startup():
         await db.messages.create_index([('campaignId',1),('createdAt',1)]); await db.ratings.create_index('targetId'); await db.payments.create_index('razorpayOrderId')
         await db.agent_runs.create_index([('brandUserId',1),('createdAt',-1)]); await db.agent_steps.create_index([('runId',1),('order',1)]); await db.campaigns.create_index('growthCampaignId',sparse=True)
         await db.tracking_links.create_index('slug',unique=True); await db.tracking_links.create_index('couponCode',unique=True); await db.tracking_links.create_index('campaignId'); await db.attribution_events.create_index([('trackingId',1),('type',1)]); await db.saved_creators.create_index([('brandUserId',1),('creatorProfileId',1)],unique=True); await db.ledger_entries.create_index('campaignId')
-    except Exception as exc: logger.warning('Index creation skipped: %s',exc)
+    except Exception as exc: logger.warning('DATABASE PROBLEM: %s',hardening.explain_db_error(exc))
     logger.info('Orange API started')
 @app.on_event('shutdown')
 async def shutdown(): client.close()

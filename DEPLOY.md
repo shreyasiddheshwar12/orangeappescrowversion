@@ -38,7 +38,7 @@ Do the steps in order. It takes about an hour, most of it waiting for accounts.
    - `ANTHROPIC_API_KEY`: optional. Without it the Growth Assistant plans with rules.
 4. Click **Apply**. When it's live, copy the service address (`https://orange-api-xxxx.onrender.com`).
 5. In the service's **Environment** tab, set `BACKEND_PUBLIC_URL` to that address and `INSTAGRAM_REDIRECT_URI` to `<that address>/api/auth/instagram/callback`.
-6. Open `<that address>/api/health`. It should say `{"status":"ok"}`.
+6. Open `<that address>/api/health`. It should say `{"status":"ok"}`. If it doesn't, it says in plain words what's wrong with the database and how to fix it.
 
 `JWT_SECRET` is generated for you. Never change it after launch, or everyone gets logged out.
 
