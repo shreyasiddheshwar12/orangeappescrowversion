@@ -24,6 +24,8 @@ from orange import ledger
 from orange.growth.router import build_router as build_growth_router
 from orange.routes_growth_ops import build_router as build_ops_router
 from orange import hardening
+from orange import instagram as instagram_stats
+from orange.routes_instagram import build_router as build_instagram_router
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -48,10 +50,10 @@ RAZORPAY_KEY_SECRET = os.environ.get('RAZORPAY_KEY_SECRET', '')
 RAZORPAY_WEBHOOK_SECRET = os.environ.get('RAZORPAY_WEBHOOK_SECRET', '')
 INSTAGRAM_APP_ID = os.environ.get('INSTAGRAM_APP_ID', '')
 INSTAGRAM_APP_SECRET = os.environ.get('INSTAGRAM_APP_SECRET', '')
-INSTAGRAM_REDIRECT_URI = os.environ.get('INSTAGRAM_REDIRECT_URI', 'http://localhost:8000/api/auth/instagram/callback')
+INSTAGRAM_REDIRECT_URI = os.environ.get('INSTAGRAM_REDIRECT_URI') or os.environ.get('BACKEND_PUBLIC_URL', 'http://localhost:8000').rstrip('/') + '/api/auth/instagram/callback'
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:3000')
 CORS_ORIGINS = [x.strip() for x in os.environ.get('CORS_ORIGINS', FRONTEND_URL).split(',') if x.strip()]
-INSTAGRAM_SCOPES = 'instagram_business_basic'
+INSTAGRAM_SCOPES = instagram_stats.SCOPES
 COLLAB_STATES = ['requested','accepted','payment_pending','paid','in_progress','link_submitted','link_verified','completed','disputed','cancelled']
 _prod = hardening.is_production()
 app = FastAPI(title='Orange - Creator-Brand Collaboration Platform API', docs_url=None if _prod else '/docs', redoc_url=None if _prod else '/redoc', openapi_url=None if _prod else '/openapi.json')
@@ -649,7 +651,8 @@ async def blacklist(user_id:str,reason:str=Query(...),current_user=Depends(get_c
 async def growth_create_request(payload:dict,user:dict)->dict: return (await create_campaign(CampaignCreate(**payload),current_user=user)).model_dump()
 growth_router=build_growth_router(lambda: db,get_current_user,growth_create_request)
 ops_router=build_ops_router(get_db=lambda: db,get_current_user=get_current_user,ensure_party=ensure_party,brand_user_id=brand_user_id,creator_user_id=creator_user_id,create_request=growth_create_request,backend_url=lambda: os.environ.get('BACKEND_PUBLIC_URL','http://localhost:8000'),frontend_url=lambda: FRONTEND_URL)
-api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
+instagram_router=build_instagram_router(get_db=lambda: db,get_current_user=get_current_user,identity_unlocked_between=identity_unlocked_between)
+api_router.include_router(instagram_router); api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
 app.include_router(api_router)
 app.add_api_route('/api/health',hardening.health_route(lambda: db),methods=['GET'])
 app.add_api_route('/api/live',lambda: {'status':'ok'},methods=['GET'])  # process is up; used by the host's health check

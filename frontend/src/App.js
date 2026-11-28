@@ -17,6 +17,7 @@ import CreatorProfile from './pages/profile/CreatorProfile';
 import BusinessProfile from './pages/profile/BusinessProfile';
 import Chat from './pages/Chat';
 import InstagramCallback from './pages/InstagramCallback';
+import MediaKitPage from './pages/MediaKitPage';
 
 import './App.css';
 
@@ -75,6 +76,7 @@ function AppRoutes() {
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
       <Route path="/signup" element={<PublicRoute><Signup /></PublicRoute>} />
       <Route path="/instagram/callback" element={<ProtectedRoute><InstagramCallback /></ProtectedRoute>} />
+      <Route path="/media-kit/:id" element={<ProtectedRoute><MediaKitPage /></ProtectedRoute>} />
       
       {/* Onboarding Routes */}
       <Route 

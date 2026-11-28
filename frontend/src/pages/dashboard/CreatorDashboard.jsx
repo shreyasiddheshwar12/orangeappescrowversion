@@ -10,6 +10,7 @@ import CollaborationRow from '../../components/orange/CollaborationRow';
 import CollaborationSheet from '../../components/orange/CollaborationSheet';
 import BrandCard from '../../components/orange/BrandCard';
 import RequestDialog from '../../components/orange/RequestDialog';
+import InstagramCard from '../../components/orange/InstagramCard';
 import { Button } from '../../components/ui/button';
 import { Switch } from '../../components/ui/switch';
 import { creatorAPI, marketplaceAPI, getErrorMessage } from '../../lib/api';
@@ -147,6 +148,8 @@ const CreatorDashboard = () => {
               </label>
             </div>
           </div>
+
+          <InstagramCard profileId={profile?.id} />
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile label="Earned" value={formatINR(earnings.released)} hint="Paid out to you" icon={Wallet} />
