@@ -36,6 +36,8 @@ def config_problems(env: dict | None = None) -> list[str]:
         problems.append("CORS_ORIGINS must list only your real https:// frontend address(es).")
     if "localhost" in env.get("MONGO_URL", "") or "in-memory" in env.get("MONGO_URL", ""):
         problems.append("MONGO_URL points at a local or in-memory database.")
+    if not env.get("CLOUDINARY_URL") and not env.get("UPLOAD_DIR"):
+        problems.append("Set CLOUDINARY_URL (or UPLOAD_DIR on a persistent disk) so uploaded photos and videos are not lost on restart.")
     return problems
 
 

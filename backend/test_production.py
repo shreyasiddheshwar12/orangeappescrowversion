@@ -17,6 +17,7 @@ GOOD = {
     "APP_ENV": "production", "JWT_SECRET": "x" * 48, "SEED_ENABLED": "false", "PAYMENT_PROVIDER": "razorpay",
     "FRONTEND_URL": "https://orange.example", "BACKEND_PUBLIC_URL": "https://api.orange.example",
     "CORS_ORIGINS": "https://orange.example", "MONGO_URL": "mongodb+srv://u:p@cluster.mongodb.net",
+    "CLOUDINARY_URL": "cloudinary://key:secret@cloud",
 }
 
 
@@ -32,9 +33,9 @@ def client(monkeypatch):
 def test_config_check_accepts_a_real_setup_and_lists_every_problem():
     assert hardening.config_problems(GOOD) == []
     bad = {**GOOD, "JWT_SECRET": "change-me-in-production", "SEED_ENABLED": "true", "PAYMENT_PROVIDER": "simulated",
-           "FRONTEND_URL": "http://localhost:3000", "CORS_ORIGINS": "*", "MONGO_URL": "mongodb://localhost:27017"}
+           "FRONTEND_URL": "http://localhost:3000", "CORS_ORIGINS": "*", "MONGO_URL": "mongodb://localhost:27017", "CLOUDINARY_URL": ""}
     problems = hardening.config_problems(bad)
-    assert len(problems) == 6
+    assert len(problems) == 7
     assert any("JWT_SECRET" in p for p in problems) and any("SEED_ENABLED" in p for p in problems)
 
 
@@ -71,3 +72,21 @@ def test_repeat_visits_from_one_person_count_once(client):
         assert client.get(f"/api/r/{slug}", follow_redirects=False).status_code == 302
     client.get(f"/api/r/{slug}", headers={"User-Agent": "another-phone"}, follow_redirects=False)
     assert client.get(f"/api/campaigns/{camp['id']}/tracking", headers=auth(bt)).json()["clicks"] == 2
+
+
+def test_uploads_go_to_cloudinary_when_configured(client, monkeypatch):
+    import cloudinary.uploader
+    calls = []
+
+    def fake_upload(data, **opts):
+        calls.append(opts)
+        return {"secure_url": f"https://res.cloudinary.com/demo/{opts['resource_type']}/upload/orange/{opts['public_id']}.mp4"}
+
+    monkeypatch.setenv("CLOUDINARY_URL", "cloudinary://key:secret@demo")
+    monkeypatch.setattr(cloudinary.uploader, "upload", fake_upload)
+    token = client.post("/api/auth/signup", json={"email": "u@x.com", "password": "secret12", "role": "creator"}).json()["access_token"]
+    r = client.post("/api/uploads", headers=auth(token), files={"file": ("clip.mp4", b"0" * 100, "video/mp4")})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["url"].startswith("https://res.cloudinary.com/") and body["thumbnailUrl"].endswith(".jpg") and body["type"] == "video"
+    assert calls[0]["resource_type"] == "video" and calls[0]["folder"] == "orange"
