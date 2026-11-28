@@ -35,7 +35,7 @@ const Bars = ({ title, rows }) => (
 );
 
 /** The media kit brands look for. `kit` is the /media-kit response (or the creator's own stats wrapped the same way). */
-const MediaKit = ({ kit, showRates = true }) => {
+const MediaKit = ({ kit, showRates = true, explainOpen = false }) => {
   const s = kit?.stats;
   if (!s) {
     return (
@@ -94,10 +94,33 @@ const MediaKit = ({ kit, showRates = true }) => {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">
-        From Instagram's official API{updated ? `, updated ${updated}` : ''}. Engagement rate = average (likes + comments) ÷ followers over the last {s.postsAnalysed || 0} posts older than a day.
-        {s.missing?.length > 0 && ` Not available yet: ${s.missing.join(' ')}`}
-      </p>
+      <details className="rounded-xl border bg-card p-4 text-sm" open={explainOpen} data-testid="media-kit-explained">
+        <summary className="cursor-pointer font-semibold">How these numbers are calculated</summary>
+        <div className="mt-3 space-y-3 text-foreground/80">
+          <p>
+            All numbers come straight from Instagram's official API, with the creator's permission{updated ? `, last updated ${updated}` : ''}.
+            They're a snapshot and refresh daily, so they can differ slightly from what the Instagram app shows right now.
+          </p>
+          <div>
+            <p className="font-medium text-foreground">Engagement rate</p>
+            <p>(likes + comments) ÷ followers × 100, averaged over the last {s.postsAnalysed || 'few'} posts and reels that are at least a day old.</p>
+            {s.engagementRate != null && s.avgLikes != null && s.followers > 0 && (
+              <p className="mt-1 num">
+                Here: ({count(s.avgLikes)} avg likes + {count(s.avgComments)} avg comments) ÷ {count(s.followers)} followers ≈ <strong>{s.engagementRate}%</strong>
+              </p>
+            )}
+            <p className="mt-1">This is the standard brands use. Instagram's own "interactions" also count saves, shares and story replies, so its figure is usually a little higher.</p>
+          </div>
+          <ul className="list-disc space-y-1 pl-5">
+            <li><strong>Avg likes, comments, reel views and reach</strong>: averages over the same recent posts. Posts less than a day old are left out because they're still collecting views and likes.</li>
+            <li><strong>Reach and accounts engaged</strong>: unique accounts over the last 28 days. Instagram's dashboard often shows 30 days.</li>
+            <li><strong>Posts per week</strong>: posts and reels in the last 30 days, divided by 30 and multiplied by 7. Stories aren't counted.</li>
+            <li><strong>Audience</strong>: where the creator's followers live, and their ages and gender, as Instagram reports them. Shown for accounts with 100+ followers.</li>
+            <li><strong>"For this size"</strong>: smaller accounts usually have higher engagement. Orange compares against about 4% under 10K followers, 2.5% for 10K to 100K, and 1.5% above that.</li>
+          </ul>
+          {s.missing?.length > 0 && <p className="text-xs text-muted-foreground">Not available yet: {s.missing.join(' ')}</p>}
+        </div>
+      </details>
     </div>
   );
 };
