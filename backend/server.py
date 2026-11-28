@@ -23,9 +23,11 @@ from orange.payments import get_provider, provider_status, PaymentError
 from orange import ledger
 from orange.growth.router import build_router as build_growth_router
 from orange.routes_growth_ops import build_router as build_ops_router
+from orange import hardening
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+hardening.assert_production_config()
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
@@ -47,7 +49,8 @@ FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:3000')
 CORS_ORIGINS = [x.strip() for x in os.environ.get('CORS_ORIGINS', FRONTEND_URL).split(',') if x.strip()]
 INSTAGRAM_SCOPES = 'instagram_business_basic'
 COLLAB_STATES = ['requested','accepted','payment_pending','paid','in_progress','link_submitted','link_verified','completed','disputed','cancelled']
-app = FastAPI(title='Orange - Creator-Brand Collaboration Platform API')
+_prod = hardening.is_production()
+app = FastAPI(title='Orange - Creator-Brand Collaboration Platform API', docs_url=None if _prod else '/docs', redoc_url=None if _prod else '/redoc', openapi_url=None if _prod else '/openapi.json')
 api_router = APIRouter(prefix='/api')
 auth_router = APIRouter(prefix='/auth')
 creator_router = APIRouter(prefix='/creator')
@@ -135,13 +138,13 @@ def identity_and_instagram(c):
     sc='brand_profiles' if c['senderType']=='business' else 'creator_profiles'; rc='creator_profiles' if c['receiverType']=='creator' else 'brand_profiles'
     return sc,rc
 
-@auth_router.post('/signup',response_model=TokenResponse)
+@auth_router.post('/signup',response_model=TokenResponse,dependencies=[Depends(hardening.signup_limit)])
 async def signup(data:UserCreate):
     if await db.users.find_one({'email':data.email}): raise HTTPException(status_code=400,detail='Email already registered')
     if len(data.password)<6: raise HTTPException(status_code=400,detail='Password must be at least 6 characters')
     uid=str(uuid.uuid4()); now=datetime.now(timezone.utc).isoformat(); await db.users.insert_one({'id':uid,'email':data.email,'passwordHash':hash_password(data.password),'role':data.role,'hasCompletedOnboarding':False,'isAdmin':False,'instagramVerified':False,'isBlacklisted':False,'createdAt':now})
     return TokenResponse(access_token=create_access_token({'sub':uid,'email':data.email,'role':data.role}),user=UserResponse(id=uid,email=data.email,role=data.role))
-@auth_router.post('/login',response_model=TokenResponse)
+@auth_router.post('/login',response_model=TokenResponse,dependencies=[Depends(hardening.login_limit)])
 async def login(data:UserLogin):
     user=await db.users.find_one({'email':data.email},{'_id':0})
     if not user or not verify_password(data.password,user['passwordHash']): raise HTTPException(status_code=401,detail='Invalid email or password')
@@ -617,7 +620,7 @@ async def messages_send(campaign_id:str,message:MessageCreate,current_user=Depen
 @api_router.post('/seed')
 async def seed(current_user=None):
     # Demo-only helper retained from the original project. It is disabled by default in production unless SEED_ENABLED=true.
-    if os.environ.get('SEED_ENABLED','true').lower()!='true': raise HTTPException(status_code=403,detail='Seed endpoint disabled')
+    if os.environ.get('SEED_ENABLED','false').lower()!='true': raise HTTPException(status_code=403,detail='Seed endpoint disabled')
     from seed import build_seed_documents
     for col in ['users','creator_profiles','brand_profiles','campaigns','messages','payments','reports','ratings','payouts','razorpay_events','bypass_attempts']:
         await db[col].delete_many({})
@@ -644,6 +647,8 @@ growth_router=build_growth_router(lambda: db,get_current_user,growth_create_requ
 ops_router=build_ops_router(get_db=lambda: db,get_current_user=get_current_user,ensure_party=ensure_party,brand_user_id=brand_user_id,creator_user_id=creator_user_id,create_request=growth_create_request,backend_url=lambda: os.environ.get('BACKEND_PUBLIC_URL','http://localhost:8000'),frontend_url=lambda: FRONTEND_URL)
 api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
 app.include_router(api_router)
+app.add_api_route('/api/health',hardening.health_route(lambda: db),methods=['GET'])
+app.add_middleware(hardening.SecurityHeaders)
 app.add_middleware(CORSMiddleware,allow_origins=CORS_ORIGINS,allow_credentials=True,allow_methods=['*'],allow_headers=['*'])
 @app.on_event('startup')
 async def startup():

@@ -6,6 +6,7 @@ import { LogoMark } from './components/orange/Logo';
 // Pages
 import Landing from './pages/Landing';
 import Offer from './pages/Offer';
+import Legal from './pages/Legal';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import CreatorOnboarding from './pages/onboarding/CreatorOnboarding';
@@ -70,6 +71,7 @@ function AppRoutes() {
       {/* Public Routes */}
       <Route path="/" element={<Landing />} />
       <Route path="/o/:slug" element={<Offer />} />
+      {["/terms", "/privacy", "/refunds", "/contact"].map((p) => <Route key={p} path={p} element={<Legal />} />)}
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
       <Route path="/signup" element={<PublicRoute><Signup /></PublicRoute>} />
       <Route path="/instagram/callback" element={<ProtectedRoute><InstagramCallback /></ProtectedRoute>} />

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from . import llm, orchestrator
+from .. import hardening
 
 
 class RunCreate(BaseModel):
@@ -48,7 +49,7 @@ def build_router(get_db: Callable, get_current_user: Callable, create_request: C
     async def status(user=Depends(get_current_user)):
         return {"aiConfigured": llm.configured(), "engine": llm.model_name() if llm.configured() else "rules"}
 
-    @router.post("/runs", status_code=201)
+    @router.post("/runs", status_code=201, dependencies=[Depends(hardening.growth_limit)])
     async def create_run(body: RunCreate, ctx=Depends(business)):
         user, brand = ctx
         busy = await get_db().agent_runs.find_one({"brandUserId": user["id"], "status": {"$in": ["running", "launching"]}}, {"_id": 0, "id": 1})

@@ -1,0 +1,54 @@
+# Render Blueprint for the Orange API. In Render: New > Blueprint > pick this repository.
+# Values marked sync: false are asked for once when you create the Blueprint.
+services:
+  - type: web
+    name: orange-api
+    runtime: python
+    rootDir: backend
+    region: singapore
+    plan: starter            # paid plan: needed for the persistent uploads disk below
+    buildCommand: pip install -r requirements.txt
+    # One process on purpose: login and redeem rate limits are counted in memory.
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /api/health
+    disk:
+      name: orange-uploads
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SEED_ENABLED
+        value: "false"
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
+      - key: DB_NAME
+        value: orange
+      - key: MONGO_URL            # MongoDB Atlas connection string (mongodb+srv://...)
+        sync: false
+      - key: FRONTEND_URL         # e.g. https://orange.vercel.app or your own domain
+        sync: false
+      - key: CORS_ORIGINS         # same as FRONTEND_URL; comma-separate if you have more than one
+        sync: false
+      - key: BACKEND_PUBLIC_URL   # this service's https://....onrender.com address
+        sync: false
+      - key: PAYMENT_PROVIDER
+        value: razorpay
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: INSTAGRAM_APP_ID
+        sync: false
+      - key: INSTAGRAM_APP_SECRET
+        sync: false
+      - key: INSTAGRAM_REDIRECT_URI  # https://<backend>/api/auth/instagram/callback
+        sync: false
+      - key: ANTHROPIC_API_KEY    # optional: without it the Growth Assistant uses rules
+        sync: false

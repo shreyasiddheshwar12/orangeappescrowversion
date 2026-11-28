@@ -62,6 +62,10 @@ Payment execution sits behind `backend/orange/payments/` (`PaymentProvider`). Tw
 
 Set `PAYMENT_PROVIDER` to choose. When unset, Orange uses Razorpay if keys are present and the simulated provider otherwise. Every money movement is written to the `ledger_entries` collection.
 
+## Going live
+
+See [DEPLOY.md](DEPLOY.md) for hosting on MongoDB Atlas, Render and Vercel, and the go-live checklist.
+
 ## Local setup
 
 ### Backend
@@ -119,7 +123,7 @@ For automatic creator payouts, enable Razorpay Route for the platform account an
 
 ## Demo seed
 
-The existing demo seed endpoint is preserved:
+The demo seed endpoint is off unless `SEED_ENABLED=true`, needs an admin, and is refused when `APP_ENV=production`:
 
 ```text
 POST /api/seed
