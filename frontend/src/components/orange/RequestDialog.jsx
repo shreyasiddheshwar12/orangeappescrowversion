@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Send } from 'lucide-react';
+import { AlertTriangle, BadgeInfo, Loader2, Send } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
+import { Switch } from '../ui/switch';
 import { formatINR } from '../../lib/format';
+import { complianceAPI } from '../../lib/api';
+import { FORMATS, USAGE_OPTIONS, isAdsOption, premiumFor, TDS_194R_THRESHOLD, tdsNote } from '../../lib/dealTerms';
 
 const TYPES = [
   { value: 'paid', label: 'Paid', hint: 'Money held by Orange until content is approved' },
@@ -16,24 +19,60 @@ const TYPES = [
 /**
  * Collaboration request form. `target` = { id, type: 'creator' | 'brand', title, subtitle, suggestedBudget }.
  */
+const EMPTY = { campaignType: 'paid', deliverableFormat: 'post', usageRights: 'organic', partnershipAd: false, deliverables: '', budget: '', productValue: '', timeline: '7 days', brief: '', barterDetails: '' };
+
 const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
-  const [form, setForm] = useState({ campaignType: 'paid', deliverables: '', budget: '', productValue: '', timeline: '7 days', brief: '', barterDetails: '' });
+  const [form, setForm] = useState(EMPTY);
+  const [tds, setTds] = useState(null);
 
   useEffect(() => {
-    if (open) setForm({ campaignType: 'paid', deliverables: '', budget: target?.suggestedBudget ? String(target.suggestedBudget) : '', productValue: '', timeline: '7 days', brief: '', barterDetails: '' });
+    if (open) setForm({ ...EMPTY, budget: target?.suggestedBudget ? String(target.suggestedBudget) : '' });
   }, [open, target]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const paid = form.campaignType === 'paid';
+  const ugc = form.deliverableFormat === 'ugc_only';
   const budget = Number(form.budget) || 0;
   const value = Number(form.productValue) || 0;
   const valid = form.deliverables.trim() && (paid ? budget > 0 : value > 0);
+
+  // Usage options that fit this deal. Barter can't carry an extra fee, and UGC already includes posting on your page.
+  const usageOptions = USAGE_OPTIONS.filter((o) => (ugc ? o.value !== 'organic' : true) && (paid || o.value === (ugc ? 'repost' : 'organic')));
+  useEffect(() => {
+    if (!usageOptions.some((o) => o.value === form.usageRights)) set('usageRights', usageOptions[0].value);
+    if (form.partnershipAd && (!isAdsOption(form.usageRights) || ugc)) set('partnershipAd', false);
+  }, [form.campaignType, form.deliverableFormat, form.usageRights]);
+
+  const pickFormat = (fmt) => {
+    setForm((f) => {
+      const next = { ...f, deliverableFormat: fmt };
+      // Suggest the creator's UGC rate when switching to UGC, and their usual rate when switching back.
+      if (target?.ugcPrice && fmt === 'ugc_only' && f.budget === String(target.suggestedBudget || '')) next.budget = String(target.ugcPrice);
+      if (target?.ugcPrice && fmt === 'post' && f.budget === String(target.ugcPrice)) next.budget = String(target.suggestedBudget || '');
+      return next;
+    });
+  };
+
+  const premium = premiumFor(form.deliverableFormat, form.usageRights);
+  const usageFee = paid ? Math.round(budget * premium) / 100 : 0;
+  const total = budget + usageFee;
+
+  // Section 194R heads-up for businesses sending barter to a creator.
+  useEffect(() => {
+    setTds(null);
+    if (!open || paid || target?.type !== 'creator' || value <= 0) return undefined;
+    const t = setTimeout(() => complianceAPI.barterCheck(target.id, value).then((r) => setTds(r.data)).catch(() => {}), 400);
+    return () => clearTimeout(t);
+  }, [open, paid, value, target]);
 
   const submit = async () => {
     const res = await onSubmit({
       receiverId: target.id,
       receiverType: target.type,
       campaignType: form.campaignType,
+      deliverableFormat: form.deliverableFormat,
+      usageRights: form.usageRights,
+      partnershipAd: form.partnershipAd,
       deliverables: form.deliverables,
       budget: paid ? budget : 0,
       productValue: paid ? 0 : value,
@@ -67,6 +106,19 @@ const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
             ))}
           </div>
           <div className="space-y-1.5">
+            <Label>Content</Label>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Content type">
+              {FORMATS.map((f) => (
+                <button key={f.value} role="radio" aria-checked={form.deliverableFormat === f.value} onClick={() => pickFormat(f.value)} data-testid={`format-${f.value}`}
+                  className={`rounded-lg border p-3 text-left transition-colors ${form.deliverableFormat === f.value ? 'border-primary bg-orange-50 ring-1 ring-primary' : 'border-border bg-white hover:bg-stone'}`}>
+                  <p className="text-sm font-semibold">{f.label}</p>
+                  <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{f.hint}</p>
+                </button>
+              ))}
+            </div>
+            {ugc && <p className="text-xs text-muted-foreground">UGC usually costs less than a posted reel, and suits newer creators. {target?.ugcPrice ? `This creator's UGC rate is ${formatINR(target.ugcPrice)}.` : ''}</p>}
+          </div>
+          <div className="space-y-1.5">
             <Label>Deliverables</Label>
             <Input value={form.deliverables} onChange={(e) => set('deliverables', e.target.value)} placeholder="1 reel and 2 stories" data-testid="deliverables-input" />
           </div>
@@ -74,7 +126,6 @@ const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
             <div className="space-y-1.5">
               <Label>Budget (₹)</Label>
               <Input type="number" inputMode="numeric" value={form.budget} onChange={(e) => set('budget', e.target.value)} data-testid="budget-input" />
-              {budget > 0 && <p className="num text-xs text-muted-foreground">Creator receives {formatINR(budget * 0.9)} after the 10% Orange commission.</p>}
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -90,6 +141,42 @@ const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
             </div>
           )}
           <div className="space-y-1.5">
+            <Label>How the brand may use the content</Label>
+            <div className="space-y-1.5" role="radiogroup" aria-label="Usage rights">
+              {usageOptions.map((o) => {
+                const pct = premiumFor(form.deliverableFormat, o.value);
+                return (
+                  <button key={o.value} role="radio" aria-checked={form.usageRights === o.value} onClick={() => set('usageRights', o.value)} data-testid={`usage-${o.value}`}
+                    className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors ${form.usageRights === o.value ? 'border-primary bg-orange-50 ring-1 ring-primary' : 'border-border bg-white hover:bg-stone'}`}>
+                    <span><span className="block text-sm font-medium">{ugc && o.value === 'repost' ? 'You may post it on your page' : o.label}</span><span className="block text-[11px] text-muted-foreground">{ugc && o.value === 'repost' ? 'Included with UGC.' : o.hint}</span></span>
+                    <span className="num shrink-0 text-xs font-semibold text-ink-500">{pct ? `+${pct}%` : 'Included'}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {!paid && <p className="text-xs text-muted-foreground">Repost and ad rights need a paid collaboration, because Orange holds the extra fee.</p>}
+            {isAdsOption(form.usageRights) && !ugc && (
+              <label className="mt-2 flex items-start gap-3 rounded-lg border border-border bg-white p-3">
+                <Switch checked={form.partnershipAd} onCheckedChange={(v) => set('partnershipAd', v)} data-testid="partnership-ad-toggle" />
+                <span className="text-sm"><span className="font-medium">Run it as a partnership ad</span>
+                  <span className="block text-xs text-muted-foreground">The ad shows from the creator's account. The creator will send you an ad code from Instagram, and Instagram handles the permission.</span></span>
+              </label>
+            )}
+          </div>
+          {paid && budget > 0 && (
+            <div className="surface space-y-1 px-3 py-2 text-xs" data-testid="price-breakdown">
+              <div className="flex justify-between"><span className="text-muted-foreground">Creator fee</span><span className="num">{formatINR(budget)}</span></div>
+              {usageFee > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Usage rights (+{premium}%)</span><span className="num">{formatINR(usageFee)}</span></div>}
+              <div className="flex justify-between font-semibold"><span>Brand pays into Orange</span><span className="num">{formatINR(total)}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>Creator receives after 10% Orange commission</span><span className="num">{formatINR(total * 0.9)}</span></div>
+            </div>
+          )}
+          {tds && tds.afterThis > TDS_194R_THRESHOLD && (
+            <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" data-testid="tds-warning">
+              <AlertTriangle className="h-4 w-4 shrink-0" /><span>{tdsNote(tds.afterThis)} Check with your CA.</span>
+            </div>
+          )}
+          <div className="space-y-1.5">
             <Label>Timeline</Label>
             <Input value={form.timeline} onChange={(e) => set('timeline', e.target.value)} placeholder="Post by Saturday" />
           </div>
@@ -97,6 +184,10 @@ const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
             <Label>Brief <span className="font-normal text-muted-foreground">(optional)</span></Label>
             <Textarea value={form.brief} onChange={(e) => set('brief', e.target.value)} placeholder="What should the content show? Any must-haves?" />
           </div>
+          {!ugc && (
+            <p className="flex gap-2 text-xs text-muted-foreground"><BadgeInfo className="h-4 w-4 shrink-0" />
+              The creator will be reminded to label the post {paid ? '#Ad' : form.campaignType === 'barter_product' ? '#FreeGift' : '#Collaboration'} and use Instagram's Paid partnership tag, as ASCI requires{paid ? '' : ' for barter too'}.</p>
+          )}
           <Button className="w-full" size="lg" onClick={submit} disabled={!valid || busy} data-testid="submit-request-btn">
             {busy ? <Loader2 className="animate-spin" /> : <Send />}Send request
           </Button>

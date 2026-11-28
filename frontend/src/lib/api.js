@@ -216,5 +216,10 @@ export const crmAPI = {
   repeat: (campaignId) => api.post(`/campaigns/${campaignId}/repeat`),
 };
 export const ledgerAPI = { list: () => api.get('/payments/ledger') };
+export const complianceAPI = {
+  barterTracker: (fy) => api.get('/compliance/barter-194r', { params: fy ? { fy } : {} }),
+  barterCheck: (creatorProfileId, value) => api.get('/compliance/barter-194r/check', { params: { creatorProfileId, value } }),
+  addAdCode: (campaignId, code) => api.post(`/campaigns/${campaignId}/ad-code`, { code }),
+};
 export const requestsAPI = { respond: (id, action) => campaignAPI.respond(id, action) };
 export default api;

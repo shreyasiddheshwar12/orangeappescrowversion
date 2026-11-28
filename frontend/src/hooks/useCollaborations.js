@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { campaignAPI, getErrorMessage } from '../lib/api';
+import { campaignAPI, complianceAPI, getErrorMessage } from '../lib/api';
 
 /**
  * Loads the viewer's collaborations (sent and received) and exposes every
@@ -58,6 +58,7 @@ export default function useCollaborations() {
     verify: (c) => run(`verify:${c.id}`, () => campaignAPI.verifyLink(c.id), (res) => res?.data?.message || 'Content approved'),
     complete: (c) => run(`complete:${c.id}`, () => campaignAPI.complete(c.id), (res) => res?.data?.message || 'Collaboration completed'),
     rate: (c, rating, feedback) => run(`rate:${c.id}`, () => campaignAPI.rate(c.id, rating, feedback), 'Thanks for the rating'),
+    adCode: (c, code) => run(`adcode:${c.id}`, () => complianceAPI.addAdCode(c.id, code), 'Ad code shared with the brand'),
     report: (c, reason) => run(`report:${c.id}`, () => campaignAPI.report(c.id, reason), 'Reported. Orange will review it.'),
   }), [run]);
 

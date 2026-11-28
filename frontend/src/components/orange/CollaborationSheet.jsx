@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, X, Loader2, MessageSquare, ExternalLink, Star, Flag, Instagram, ShieldCheck } from 'lucide-react';
+import { Check, X, Loader2, MessageSquare, ExternalLink, Star, Flag, Instagram, ShieldCheck, BadgeInfo, Megaphone, Copy } from 'lucide-react';
+import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../ui/sheet';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -10,6 +11,10 @@ import TrackingCard from './TrackingCard';
 import ProtectionNote from './ProtectionNote';
 import { STATUS_META, LIFECYCLE, TYPE_LABEL, counterpartName, counterpartInstagram, nextStep } from '../../lib/collaborations';
 import { formatINR } from '../../lib/format';
+import { usageWindow } from '../../lib/dealTerms';
+
+const AD_CODE_STATES = ['paid', 'in_progress', 'link_submitted', 'link_verified', 'completed'];
+const copy = (text) => navigator.clipboard?.writeText(text).then(() => toast.success('Copied'), () => {});
 
 const Row = ({ label, children }) => (
   <div className="flex items-start justify-between gap-4 py-2 text-sm">
@@ -43,14 +48,18 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
   const [feedback, setFeedback] = useState('');
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('');
+  const [adCode, setAdCode] = useState('');
 
-  useEffect(() => { setLink(''); setShipping(''); setFeedback(''); setRating(5); setReporting(false); setReason(''); }, [collab?.id]);
+  useEffect(() => { setLink(''); setShipping(''); setFeedback(''); setRating(5); setReporting(false); setReason(''); setAdCode(''); }, [collab?.id]);
 
   if (!collab) return null;
   const step = nextStep(collab, role, { incoming: collab._incoming });
   const isBusy = (key) => busy === `${key}:${collab.id}`;
   const handle = counterpartInstagram(collab, role);
   const after = async (promise) => { const res = await promise; if (res) onOpenChange(false); };
+  const isCreator = role === 'creator';
+  const ugc = collab.deliverableFormat === 'ugc_only';
+  const rightsWindow = usageWindow(collab);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -105,7 +114,8 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
             )}
             {step.action === 'submit' && (
               <div className="mt-3 space-y-2">
-                <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.instagram.com/reel/…" data-testid="content-link-input" />
+                <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder={ugc ? 'https://drive.google.com/… (anyone with the link can view)' : 'https://www.instagram.com/reel/…'} data-testid="content-link-input" />
+                {ugc && <p className="text-xs text-muted-foreground">Upload the video to Google Drive or Dropbox and paste the share link. Don't post it on your Instagram.</p>}
                 <Button className="w-full" disabled={!/^https?:\/\//.test(link) || !!busy} onClick={() => after(actions.submit(collab, link))} data-testid="submit-link-btn">
                   {isBusy('submit') && <Loader2 className="animate-spin" />}Submit for review
                 </Button>
@@ -143,13 +153,54 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
             )}
           </div>
 
+          {collab.asci?.required && isCreator && !['completed', 'cancelled'].includes(collab.status) && (
+            <div className="flex gap-3 rounded-lg border border-plum-100 bg-plum-50 p-4 text-sm" data-testid="asci-reminder">
+              <BadgeInfo className="h-5 w-5 shrink-0 text-plum-700" />
+              <div><p className="font-medium text-ink">Label it {collab.asci.label}</p><p className="mt-0.5 text-xs text-ink-500">{collab.asci.text}</p></div>
+            </div>
+          )}
+          {collab.asci && !collab.asci.required && !isCreator && collab.status !== 'cancelled' && (
+            <p className="flex gap-2 text-xs text-muted-foreground"><BadgeInfo className="h-4 w-4 shrink-0" />{collab.asci.text}</p>
+          )}
+
+          {collab.partnershipAd && AD_CODE_STATES.includes(collab.status) && (
+            <div className="surface space-y-2 p-4 text-sm" data-testid="partnership-ad">
+              <p className="flex items-center gap-2 font-medium text-ink"><Megaphone className="h-4 w-4 text-primary" />Partnership ad</p>
+              {collab.adCode ? (
+                <>
+                  <div className="flex items-center gap-2 rounded-md bg-stone px-3 py-2">
+                    <code className="min-w-0 flex-1 break-all text-xs">{collab.adCode}</code>
+                    <button onClick={() => copy(collab.adCode)} aria-label="Copy ad code" className="text-ink-500 hover:text-ink"><Copy className="h-4 w-4" /></button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{isCreator
+                    ? 'Shared with the brand. You can replace it below if it changes.'
+                    : 'In Meta Ads Manager, choose Partnership ad and paste this code. Instagram checks the permission.'} {rightsWindow ? `${rightsWindow}.` : ''}</p>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">{isCreator
+                  ? `In Instagram, open the post, then Partnership label and ads, and get the ad code. Set it to last until the ad rights end. ${rightsWindow ? `${rightsWindow}.` : ''}`
+                  : 'Waiting for the creator to send the ad code from Instagram.'}</p>
+              )}
+              {isCreator && (
+                <div className="flex gap-2">
+                  <Input value={adCode} onChange={(e) => setAdCode(e.target.value)} placeholder="Paste the ad code" data-testid="ad-code-input" />
+                  <Button disabled={adCode.trim().length < 4 || !!busy} onClick={async () => { if (await actions.adCode(collab, adCode.trim())) setAdCode(''); }} data-testid="ad-code-btn">
+                    {isBusy('adcode') && <Loader2 className="animate-spin" />}Share
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
           {TRACKABLE.includes(collab.status) && <TrackingCard campaignId={collab.id} isBrand={role === 'business'} />}
 
           {/* Money */}
           <div className="surface px-4 py-2">
             {collab.campaignType === 'paid' ? (
               <>
-                <Row label="Budget">{formatINR(collab.budget)}</Row>
+                <Row label="Creator fee">{formatINR(collab.budget)}</Row>
+                {collab.usageRightsFee > 0 && <Row label="Usage rights">{formatINR(collab.usageRightsFee)}</Row>}
+                {collab.usageRightsFee > 0 && <Row label="Paid into Orange">{formatINR(collab.escrowAmount)}</Row>}
                 <Row label="Orange commission (10%)">{formatINR(collab.platformCommission)}</Row>
                 <Row label="Creator receives">{formatINR(collab.creatorPayout)}</Row>
                 <Row label="Payment">{collab.status === 'completed' ? 'Released' : collab.paymentStatus === 'paid' ? 'Held by Orange' : 'Not paid yet'}</Row>
@@ -166,6 +217,11 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
 
           {/* Details */}
           <div className="space-y-3 text-sm">
+            <div data-testid="usage-rights"><p className="eyebrow mb-1">Content and usage</p>
+              <p>{ugc ? 'Video only (UGC). The creator sends the file and does not post it.' : 'Posted by the creator on Instagram.'}</p>
+              <p>{collab.usageRightsLabel}{collab.partnershipAd ? ', as a partnership ad' : ''}</p>
+              {rightsWindow && <p className="font-medium text-ink">{rightsWindow}</p>}
+            </div>
             {collab.timeline && <div><p className="eyebrow mb-1">Timeline</p><p>{collab.timeline}</p></div>}
             {collab.brief && <div><p className="eyebrow mb-1">Brief</p><p className="whitespace-pre-line">{collab.brief}</p></div>}
             {collab.barterDetails && <div><p className="eyebrow mb-1">Barter offer</p><p>{collab.barterDetails}</p></div>}

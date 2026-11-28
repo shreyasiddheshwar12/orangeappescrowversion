@@ -48,7 +48,8 @@ const CreatorOnboarding = () => {
       storyPrice: '',
       postPrice: '',
       bundlePrice: '',
-      carouselPrice: ''
+      carouselPrice: '',
+      ugcPrice: ''
     },
     profilePhotoUrl: '',
     mediaGallery: []
@@ -81,7 +82,7 @@ const CreatorOnboarding = () => {
         isOpenToBarter: !!data.barterEnabled,
         profilePhotoUrl: data.profilePhotoUrl || '',
         mediaGallery: data.mediaGallery || [],
-        rates: { reelPrice: str(data.reelPrice), storyPrice: str(data.storyPrice), postPrice: str(data.postPrice), bundlePrice: str(data.bundlePrice), carouselPrice: str(data.carouselPrice) },
+        rates: { reelPrice: str(data.reelPrice), storyPrice: str(data.storyPrice), postPrice: str(data.postPrice), bundlePrice: str(data.bundlePrice), carouselPrice: str(data.carouselPrice), ugcPrice: str(data.ugcPrice) },
       }));
     }).catch(() => {});
   }, []);
@@ -200,7 +201,8 @@ const CreatorOnboarding = () => {
           storyPrice: parseFloat(formData.rates.storyPrice) || 0,
           postPrice: parseFloat(formData.rates.postPrice) || 0,
           bundlePrice: parseFloat(formData.rates.bundlePrice) || 0,
-          carouselPrice: parseFloat(formData.rates.carouselPrice) || 0
+          carouselPrice: parseFloat(formData.rates.carouselPrice) || 0,
+          ugcPrice: parseFloat(formData.rates.ugcPrice) || 0
         }
       };
 
@@ -452,6 +454,23 @@ const CreatorOnboarding = () => {
                     data-testid="rate-bundle-input"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="ugcPrice">UGC video price (₹)</Label>
+                <div className="relative">
+                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    id="ugcPrice"
+                    type="number"
+                    placeholder="3000"
+                    value={formData.rates.ugcPrice}
+                    onChange={(e) => updateRates('ugcPrice', e.target.value)}
+                    className="input-orange pl-10"
+                    data-testid="rate-ugc-input"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">You make the video and send it. The brand posts it, not you. Usually less than a reel.</p>
               </div>
             </div>
 

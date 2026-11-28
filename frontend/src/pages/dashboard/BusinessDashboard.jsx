@@ -14,6 +14,7 @@ import GrowthAssistant from '../../components/orange/GrowthAssistant';
 import MyCreators from '../../components/orange/MyCreators';
 import PaymentsView from '../../components/orange/PaymentsView';
 import RedeemCard from '../../components/orange/RedeemCard';
+import BarterTaxCard from '../../components/orange/BarterTaxCard';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Switch } from '../../components/ui/switch';
@@ -115,7 +116,7 @@ const BusinessDashboard = () => {
     return <div className="flex min-h-screen items-center justify-center bg-background"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
   }
 
-  const propose = (creator) => setProposeTo({ id: creator.id, type: 'creator', title: `${creator.niche || 'Local'} creator`, subtitle: creator.location, suggestedBudget: creator.reelPrice || '' });
+  const propose = (creator) => setProposeTo({ id: creator.id, type: 'creator', title: `${creator.niche || 'Local'} creator`, subtitle: creator.location, suggestedBudget: creator.reelPrice || '', ugcPrice: creator.ugcPrice || 0 });
   const viewCreator = (creator) => navigate(`/profile/creator/${creator.id}`);
   const firstName = profile?.brandName || 'there';
 
@@ -204,6 +205,7 @@ const BusinessDashboard = () => {
       {view === 'payments' && (
         <div className="space-y-8 animate-fade-in">
           <PageHeader eyebrow="Orange Trust" title="Payments" description="Every payment, fee and refund on your account." />
+          <BarterTaxCard />
           <PaymentsView />
         </div>
       )}
