@@ -28,7 +28,7 @@ from orange import hardening
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 hardening.assert_production_config()
-mongo_url = os.environ['MONGO_URL']
+mongo_url = hardening.clean_mongo_url(os.environ.get('MONGO_URL', ''))
 try:
     # Fail fast (5s) instead of 30s so health checks report problems quickly.
     client = AsyncIOMotorClient(mongo_url, serverSelectionTimeoutMS=5000)
