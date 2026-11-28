@@ -11,6 +11,7 @@ import { Textarea } from '../../components/ui/textarea';
 import { Switch } from '../../components/ui/switch';
 import { marketplaceAPI, campaignAPI, instagramAPI, getErrorMessage } from '../../lib/api';
 import MediaKit from '../../components/orange/MediaKit';
+import ProtectionNote from '../../components/orange/ProtectionNote';
 import { useAuth } from '../../lib/auth';
 import { toast } from 'sonner';
 import TrustScore from '../../components/orange/TrustScore';
@@ -142,6 +143,8 @@ const CreatorProfile = () => {
         </section>
 
         <TrustScore kind="creator" profileId={creator.id} />
+
+        {canRequest && !creator.identityUnlocked && <ProtectionNote />}
 
         {kit?.stats ? (
           <section className="space-y-3">

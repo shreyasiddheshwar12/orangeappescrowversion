@@ -7,6 +7,7 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import StatusPill from './StatusPill';
 import TrackingCard from './TrackingCard';
+import ProtectionNote from './ProtectionNote';
 import { STATUS_META, LIFECYCLE, TYPE_LABEL, counterpartName, counterpartInstagram, nextStep } from '../../lib/collaborations';
 import { formatINR } from '../../lib/format';
 
@@ -84,11 +85,9 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
                 <Button className="mt-3 w-full" onClick={() => after(actions.pay(collab))} disabled={!!busy} data-testid="pay-btn">
                   {isBusy('pay') ? <Loader2 className="animate-spin" /> : <ShieldCheck />}{step.label}
                 </Button>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {collab.campaignType === 'paid'
-                    ? 'Your payment is held by Orange and released to the creator only after you approve the content.'
-                    : 'This is the Orange barter fee. You provide the product or service directly.'}
-                </p>
+                {collab.campaignType === 'paid'
+                  ? <div className="mt-3"><ProtectionNote compact /></div>
+                  : <p className="mt-2 text-xs text-muted-foreground">This is the Orange barter fee. You provide the product or service directly.</p>}
               </>
             )}
             {step.action === 'ship' && (
