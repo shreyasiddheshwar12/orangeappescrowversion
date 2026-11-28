@@ -90,3 +90,25 @@ def test_uploads_go_to_cloudinary_when_configured(client, monkeypatch):
     body = r.json()
     assert body["url"].startswith("https://res.cloudinary.com/") and body["thumbnailUrl"].endswith(".jpg") and body["type"] == "video"
     assert calls[0]["resource_type"] == "video" and calls[0]["folder"] == "orange"
+
+
+def test_database_problems_are_explained_without_leaking_the_link():
+    from pymongo.errors import ConfigurationError, OperationFailure, ServerSelectionTimeoutError
+    auth = hardening.explain_db_error(OperationFailure("bad auth : authentication failed", code=8000))
+    assert "password" in auth and "Database Access" in auth
+    dns = hardening.explain_db_error(ConfigurationError("The DNS query name does not exist: _mongodb._tcp.cluster0.abc.mongodb.net."))
+    assert "doesn't exist" in dns and "mongodb.net" not in dns
+    bad = hardening.explain_db_error(ConfigurationError("Username and password must be escaped according to RFC 3986"))
+    assert "valid link" in bad
+    net = hardening.explain_db_error(ServerSelectionTimeoutError("ac-1.mongodb.net:27017: connection closed, Timeout: 5s"))
+    assert "Network Access" in net and "0.0.0.0/0" in net
+
+
+def test_health_says_why_the_database_is_down(client, monkeypatch):
+    class Down:
+        async def command(self, *_):
+            raise __import__("pymongo").errors.OperationFailure("bad auth : authentication failed", code=8000)
+    monkeypatch.setattr(server, "db", Down())
+    r = client.get("/api/health")
+    assert r.status_code == 503 and "username or password" in r.json()["detail"]
+    assert client.get("/api/live").json() == {"status": "ok"}

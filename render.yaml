@@ -10,7 +10,9 @@ services:
     buildCommand: pip install -r requirements.txt
     # One process on purpose: login and redeem rate limits are counted in memory.
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
-    healthCheckPath: /api/health
+    # /api/live only checks the server is up, so a database problem doesn't block the deploy.
+    # Open /api/health in a browser to see whether the database works, and why not if it doesn't.
+    healthCheckPath: /api/live
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8

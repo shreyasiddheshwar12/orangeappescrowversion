@@ -105,11 +105,29 @@ growth_limit = RateLimit("growth", 10, 3600)
 ALL_LIMITS = (login_limit, signup_limit, redeem_limit, growth_limit)
 
 
+def explain_db_error(exc: Exception) -> str:
+    """Plain-language reason the database can't be used. Never includes the link or password."""
+    text = str(exc).lower()
+    name = type(exc).__name__
+    if "auth" in text or getattr(exc, "code", None) == 18:
+        return ("Database login failed: the username or password in MONGO_URL is wrong. In Atlas, open Database Access, "
+                "edit the user, autogenerate a new password, and put it in MONGO_URL in place of the old one (no < > brackets).")
+    if "dns" in text or "does not exist" in text or "nodename" in text or "name or service not known" in text:
+        return "The cluster address in MONGO_URL doesn't exist. Copy the link again from Atlas: Connect > Drivers."
+    if name in ("ConfigurationError", "InvalidURI") or "invalid uri" in text or "must be escaped" in text:
+        return ("MONGO_URL isn't a valid link. It must start with mongodb+srv:// and the password can't contain @ : / ? # [ ]. "
+                "Autogenerate a new password in Atlas if it does.")
+    if "timed out" in text or "timeout" in text or "ssl" in text or "tls" in text or "connection" in text:
+        return ("Can't reach the database. In Atlas, open Network Access and add 0.0.0.0/0, then wait until it says Active. "
+                "If it's already there, check the cluster isn't paused.")
+    return f"Database error ({name}). Check MONGO_URL and Atlas Network Access."
+
+
 def health_route(get_db: Callable):
     async def health():
         try:
             await get_db().command("ping")
             return {"status": "ok"}
-        except Exception:
-            raise HTTPException(status_code=503, detail="Database unavailable")
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=explain_db_error(exc))
     return health
