@@ -9,6 +9,7 @@ import { Textarea } from '../ui/textarea';
 import StatusPill from './StatusPill';
 import TrackingCard from './TrackingCard';
 import BonusCard from './BonusCard';
+import BrandInsightCard from './BrandInsightCard';
 import ProtectionNote from './ProtectionNote';
 import { STATUS_META, LIFECYCLE, TYPE_LABEL, counterpartName, counterpartInstagram, nextStep } from '../../lib/collaborations';
 import { formatINR } from '../../lib/format';
@@ -76,6 +77,8 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
 
         <div className="mt-6 space-y-6">
           <Lifecycle status={collab.status} />
+
+          {isCreator && !collab.identityUnlocked && collab.status !== 'cancelled' && <BrandInsightCard campaignId={collab.id} />}
 
           {/* Next step */}
           <div className={`rounded-lg border p-4 ${step.who === 'you' ? 'border-orange-200 bg-orange-50' : 'border-border bg-white'}`} data-testid="next-step">
