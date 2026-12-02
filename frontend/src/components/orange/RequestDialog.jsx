@@ -19,7 +19,7 @@ const TYPES = [
 /**
  * Collaboration request form. `target` = { id, type: 'creator' | 'brand', title, subtitle, suggestedBudget }.
  */
-const EMPTY = { campaignType: 'paid', deliverableFormat: 'post', usageRights: 'organic', partnershipAd: false, deliverables: '', budget: '', productValue: '', timeline: '7 days', brief: '', barterDetails: '' };
+const EMPTY = { campaignType: 'paid', deliverableFormat: 'post', usageRights: 'organic', partnershipAd: false, perRedemptionOn: false, perRedemption: '', redemptionCap: '', deliverables: '', budget: '', productValue: '', timeline: '7 days', brief: '', barterDetails: '' };
 
 const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
   const [form, setForm] = useState(EMPTY);
@@ -34,7 +34,7 @@ const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
   const ugc = form.deliverableFormat === 'ugc_only';
   const budget = Number(form.budget) || 0;
   const value = Number(form.productValue) || 0;
-  const valid = form.deliverables.trim() && (paid ? budget > 0 : value > 0);
+  const valid = form.deliverables.trim() && (paid ? budget > 0 : value > 0) && (!form.perRedemptionOn || ugc || (Number(form.perRedemption) > 0 && Number(form.redemptionCap) >= 1 && Number(form.redemptionCap) <= 500));
 
   // Usage options that fit this deal. Barter can't carry an extra fee, and UGC already includes posting on your page.
   const usageOptions = USAGE_OPTIONS.filter((o) => (ugc ? o.value !== 'organic' : true) && (paid || o.value === (ugc ? 'repost' : 'organic')));
@@ -55,7 +55,11 @@ const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
 
   const premium = premiumFor(form.deliverableFormat, form.usageRights);
   const usageFee = paid ? Math.round(budget * premium) / 100 : 0;
-  const total = budget + usageFee;
+  const perRedemption = Number(form.perRedemption) || 0;
+  const cap = Math.floor(Number(form.redemptionCap) || 0);
+  const bonusOn = form.perRedemptionOn && !ugc;
+  const pool = bonusOn ? perRedemption * cap : 0;
+  const total = budget + usageFee + pool;
 
   // Section 194R heads-up for businesses sending barter to a creator.
   useEffect(() => {
@@ -73,6 +77,8 @@ const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
       deliverableFormat: form.deliverableFormat,
       usageRights: form.usageRights,
       partnershipAd: form.partnershipAd,
+      perRedemption: bonusOn ? perRedemption : 0,
+      redemptionCap: bonusOn ? cap : 0,
       deliverables: form.deliverables,
       budget: paid ? budget : 0,
       productValue: paid ? 0 : value,
@@ -163,12 +169,38 @@ const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
               </label>
             )}
           </div>
+          {!ugc && (
+            <div className="space-y-2 rounded-lg border border-border bg-white p-3">
+              <label className="flex items-start gap-3">
+                <Switch checked={form.perRedemptionOn} onCheckedChange={(v) => set('perRedemptionOn', v)} data-testid="per-redemption-toggle" />
+                <span className="text-sm"><span className="font-medium">Also pay per redeemed offer</span>
+                  <span className="block text-xs text-muted-foreground">The creator earns a fixed amount each time a customer uses their code at your counter, for 30 days after you approve the content. Pair it with a smaller flat fee or barter.</span></span>
+              </label>
+              {form.perRedemptionOn && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1"><Label className="text-xs">Per redemption (₹)</Label><Input type="number" inputMode="numeric" value={form.perRedemption} onChange={(e) => set('perRedemption', e.target.value)} placeholder="50" data-testid="per-redemption-input" /></div>
+                    <div className="space-y-1"><Label className="text-xs">Pay for at most</Label><Input type="number" inputMode="numeric" value={form.redemptionCap} onChange={(e) => set('redemptionCap', e.target.value)} placeholder="40" data-testid="redemption-cap-input" /></div>
+                  </div>
+                  {pool > 0 && <p className="text-xs text-muted-foreground">You pay {formatINR(pool)} into Orange now. The creator gets {formatINR(perRedemption)} for each redemption, and whatever isn't earned comes back to you.</p>}
+                </>
+              )}
+            </div>
+          )}
+          {!paid && pool > 0 && (
+            <div className="surface space-y-1 px-3 py-2 text-xs" data-testid="barter-breakdown">
+              <div className="flex justify-between"><span className="text-muted-foreground">Orange barter fee</span><span className="num">{formatINR(value * 0.1)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Redemption bonus, held by Orange</span><span className="num">{formatINR(pool)}</span></div>
+              <div className="flex justify-between font-semibold"><span>Brand pays into Orange</span><span className="num">{formatINR(value * 0.1 + pool)}</span></div>
+            </div>
+          )}
           {paid && budget > 0 && (
             <div className="surface space-y-1 px-3 py-2 text-xs" data-testid="price-breakdown">
               <div className="flex justify-between"><span className="text-muted-foreground">Creator fee</span><span className="num">{formatINR(budget)}</span></div>
               {usageFee > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Usage rights (+{premium}%)</span><span className="num">{formatINR(usageFee)}</span></div>}
+              {pool > 0 && <div className="flex justify-between"><span className="text-muted-foreground">Redemption bonus, held by Orange</span><span className="num">{formatINR(pool)}</span></div>}
               <div className="flex justify-between font-semibold"><span>Brand pays into Orange</span><span className="num">{formatINR(total)}</span></div>
-              <div className="flex justify-between text-muted-foreground"><span>Creator receives after 10% Orange commission</span><span className="num">{formatINR(total * 0.9)}</span></div>
+              <div className="flex justify-between text-muted-foreground"><span>Creator receives after 10% Orange commission</span><span className="num">{formatINR((budget + usageFee) * 0.9)}{pool > 0 ? ' + bonus' : ''}</span></div>
             </div>
           )}
           {tds && tds.afterThis > TDS_194R_THRESHOLD && (

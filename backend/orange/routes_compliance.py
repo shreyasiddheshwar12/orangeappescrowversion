@@ -1,4 +1,4 @@
-"""Routes for partnership-ad codes and the Section 194R barter tracker."""
+"""Routes for partnership-ad codes, the pay-per-redemption bonus and the Section 194R barter tracker."""
 from __future__ import annotations
 
 import re
@@ -8,7 +8,7 @@ from typing import Callable, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from . import deal_terms
+from . import deal_terms, ledger
 
 AD_CODE_STATES = ["paid", "in_progress", "link_submitted", "link_verified", "completed"]
 GIVEN_STATES = ["paid", "in_progress", "link_submitted", "link_verified", "completed", "disputed"]
@@ -19,8 +19,90 @@ class AdCode(BaseModel):
     code: str = Field(min_length=4, max_length=200)
 
 
-def build_router(*, get_db: Callable, get_current_user: Callable, brand_user_id: Callable, creator_user_id: Callable) -> APIRouter:
+def build_router(*, get_db: Callable, get_current_user: Callable, brand_user_id: Callable, creator_user_id: Callable,
+                 transfer_to_creator: Optional[Callable] = None, refund_to_brand: Optional[Callable] = None, commission_percent: float = 10) -> APIRouter:
     r = APIRouter()
+
+    # --- Pay per redeemed offer -------------------------------------------
+    async def counted_redemptions(c: dict) -> int:
+        """Counter redemptions of this collaboration's code between payment and the end of the window."""
+        db = get_db()
+        t = await db.tracking_links.find_one({"campaignId": c["id"]}, {"_id": 0, "id": 1})
+        if not t:
+            return 0
+        q: dict = {"trackingId": t["id"], "type": "redeem"}
+        window: dict = {}
+        if c.get("paymentVerifiedAt"):
+            window["$gte"] = c["paymentVerifiedAt"]
+        if c.get("bonusWindowEndsAt"):
+            window["$lt"] = c["bonusWindowEndsAt"]
+        if window:
+            q["createdAt"] = window
+        return await db.attribution_events.count_documents(q)
+
+    async def bonus_view(c: dict) -> dict:
+        n = await counted_redemptions(c)
+        split = deal_terms.bonus_split(n, c["perRedemption"], c["redemptionCap"], c["bonusPool"], commission_percent)
+        now = datetime.now(timezone.utc).isoformat()
+        return {"perRedemption": c["perRedemption"], "redemptionCap": c["redemptionCap"], "bonusPool": c["bonusPool"],
+                "status": c.get("bonusStatus") or "not_started", "windowEndsAt": c.get("bonusWindowEndsAt"),
+                "windowOver": bool(c.get("bonusWindowEndsAt")) and now >= c["bonusWindowEndsAt"],
+                "redemptions": n, **split}
+
+    async def bonus_campaign(campaign_id: str, user: dict) -> dict:
+        c = await get_db().campaigns.find_one({"id": campaign_id}, {"_id": 0})
+        if not c:
+            raise HTTPException(status_code=404, detail="Campaign not found")
+        if user["id"] not in (brand_user_id(c), creator_user_id(c)):
+            raise HTTPException(status_code=403, detail="Access denied")
+        if not c.get("bonusPool"):
+            raise HTTPException(status_code=400, detail="This collaboration doesn't pay per redemption")
+        return c
+
+    @r.get("/campaigns/{campaign_id}/bonus")
+    async def bonus(campaign_id: str, user=Depends(get_current_user)):
+        c = await bonus_campaign(campaign_id, user)
+        if c.get("bonusStatus") == "settled":
+            return {**await bonus_view(c), "redemptions": c["bonusRedemptions"], "counted": c["bonusRedemptions"],
+                    "creatorAmount": c["bonusCreatorAmount"], "refund": c["bonusRefund"]}
+        return await bonus_view(c)
+
+    @r.post("/campaigns/{campaign_id}/bonus/settle")
+    async def settle_bonus(campaign_id: str, user=Depends(get_current_user)):
+        """Pay the creator for counted redemptions and refund the rest of the pool to the business.
+        The business can settle any time after completing; the creator can once the window has ended."""
+        db = get_db()
+        c = await bonus_campaign(campaign_id, user)
+        if c.get("bonusStatus") != "counting":
+            raise HTTPException(status_code=400, detail="The bonus is settled after the collaboration is completed" if not c.get("bonusStatus") else "The bonus is already settled")
+        view = await bonus_view(c)
+        if user["id"] == creator_user_id(c) and not view["windowOver"]:
+            raise HTTPException(status_code=400, detail="You can claim the bonus once the redemption window ends, or the business can settle it sooner")
+        # Claim the settlement so two clicks can't pay twice.
+        if not await db.campaigns.find_one_and_update({"id": campaign_id, "bonusStatus": "counting"}, {"$set": {"bonusStatus": "settling"}}):
+            raise HTTPException(status_code=409, detail="The bonus is already being settled")
+        try:
+            paid = await transfer_to_creator(c, view["creatorAmount"]) if view["creatorAmount"] > 0 else {"released": False, "amount": 0, "reason": "nothing_earned"}
+            back = await refund_to_brand(c, view["refund"]) if view["refund"] > 0 else {"refunded": False, "amount": 0}
+        except Exception:
+            await db.campaigns.update_one({"id": campaign_id}, {"$set": {"bonusStatus": "counting"}})
+            raise
+        mode = c.get("paymentProvider", "razorpay")
+        pid = c.get("razorpayPaymentId")
+        meta = {"kind": "redemption bonus", "redemptions": view["counted"]}
+        if view["creatorAmount"] > 0:
+            await ledger.record(db, campaign_id=campaign_id, entry_type="payout_released" if paid["released"] else "payout_pending", amount=view["creatorAmount"], provider=mode, payment_id=pid,
+                                meta={**meta, "transferId": paid.get("transferId"), "reason": paid.get("reason")})
+            await ledger.record(db, campaign_id=campaign_id, entry_type="commission", amount=view["commission"], provider=mode, payment_id=pid, meta=meta)
+        if view["refund"] > 0:
+            await ledger.record(db, campaign_id=campaign_id, entry_type="refund", amount=view["refund"], provider=mode, payment_id=pid, meta={**meta, "refundId": back.get("refundId")})
+        now = datetime.now(timezone.utc).isoformat()
+        await db.campaigns.update_one({"id": campaign_id}, {"$set": {
+            "bonusStatus": "settled", "bonusRedemptions": view["counted"], "bonusCreatorAmount": view["creatorAmount"], "bonusRefund": view["refund"],
+            "bonusPayoutStatus": "released" if paid.get("released") else ("pending" if view["creatorAmount"] > 0 else None), "bonusSettledAt": now, "updatedAt": now}})
+        simulated = " (simulated payment, no money moved)" if mode == "simulated" else ""
+        return {**view, "status": "settled", "payoutReleased": bool(paid.get("released")),
+                "message": f"Bonus settled: {view['counted']} redemptions, creator receives Rs {view['creatorAmount']:,.0f}, Rs {view['refund']:,.0f} back to the business.{simulated}"}
 
     # --- Partnership-ad code ----------------------------------------------
     @r.post("/campaigns/{campaign_id}/ad-code")
