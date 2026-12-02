@@ -220,6 +220,7 @@ export const complianceAPI = {
   barterTracker: (fy) => api.get('/compliance/barter-194r', { params: fy ? { fy } : {} }),
   barterCheck: (creatorProfileId, value) => api.get('/compliance/barter-194r/check', { params: { creatorProfileId, value } }),
   addAdCode: (campaignId, code) => api.post(`/campaigns/${campaignId}/ad-code`, { code }),
+  aboutBrand: (campaignId) => api.get(`/campaigns/${campaignId}/about-brand`),
   bonus: (campaignId) => api.get(`/campaigns/${campaignId}/bonus`),
   settleBonus: (campaignId) => api.post(`/campaigns/${campaignId}/bonus/settle`),
 };

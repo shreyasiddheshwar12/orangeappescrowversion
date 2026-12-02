@@ -27,6 +27,7 @@ from orange import hardening
 from orange import instagram as instagram_stats
 from orange.routes_instagram import build_router as build_instagram_router
 from orange.routes_compliance import build_router as build_compliance_router
+from orange.routes_brand_insight import build_router as build_brand_insight_router
 from orange import deal_terms
 
 ROOT_DIR = Path(__file__).parent
@@ -676,8 +677,9 @@ async def growth_create_request(payload:dict,user:dict)->dict: return (await cre
 growth_router=build_growth_router(lambda: db,get_current_user,growth_create_request)
 ops_router=build_ops_router(get_db=lambda: db,get_current_user=get_current_user,ensure_party=ensure_party,brand_user_id=brand_user_id,creator_user_id=creator_user_id,create_request=growth_create_request,backend_url=lambda: os.environ.get('BACKEND_PUBLIC_URL','http://localhost:8000'),frontend_url=lambda: FRONTEND_URL)
 compliance_router=build_compliance_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,creator_user_id=creator_user_id,transfer_to_creator=lambda c,amount: transfer_to_creator(c,amount),refund_to_brand=lambda c,amount: refund_to_brand(c,amount),commission_percent=PLATFORM_COMMISSION_PERCENT)
+brand_insight_router=build_brand_insight_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,creator_user_id=creator_user_id)
 instagram_router=build_instagram_router(get_db=lambda: db,get_current_user=get_current_user,identity_unlocked_between=identity_unlocked_between)
-api_router.include_router(compliance_router); api_router.include_router(instagram_router); api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
+api_router.include_router(compliance_router); api_router.include_router(brand_insight_router); api_router.include_router(instagram_router); api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
 app.include_router(api_router)
 app.add_api_route('/api/health',hardening.health_route(lambda: db),methods=['GET'])
 app.add_api_route('/api/live',lambda: {'status':'ok'},methods=['GET'])  # process is up; used by the host's health check
