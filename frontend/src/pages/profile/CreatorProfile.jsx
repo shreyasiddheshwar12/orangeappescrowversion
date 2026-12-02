@@ -4,11 +4,7 @@ import { Instagram, MapPin, Users, ArrowLeft, Send, Loader2, Lock, Unlock, Star,
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
-import { Input } from '../../components/ui/input';
-import { Label } from '../../components/ui/label';
-import { Textarea } from '../../components/ui/textarea';
-import { Switch } from '../../components/ui/switch';
+import RequestDialog from '../../components/orange/RequestDialog';
 import { marketplaceAPI, campaignAPI, instagramAPI, getErrorMessage } from '../../lib/api';
 import MediaKit from '../../components/orange/MediaKit';
 import ProtectionNote from '../../components/orange/ProtectionNote';
@@ -18,7 +14,6 @@ import TrustScore from '../../components/orange/TrustScore';
 
 const formatPrice = (price) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(price || 0);
 const formatCount = (n) => (n >= 1000000 ? `${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
-const emptyForm = { brief: '', deliverables: '', budget: '', timeline: '', isBarter: false, barterDetails: '', productValue: '' };
 
 const CreatorProfile = () => {
   const { id } = useParams();
@@ -29,7 +24,6 @@ const CreatorProfile = () => {
   const [error, setError] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [sending, setSending] = useState(false);
-  const [form, setForm] = useState(emptyForm);
   const [kit, setKit] = useState(null);
 
   const load = useCallback(async () => {
@@ -48,32 +42,15 @@ const CreatorProfile = () => {
 
   useEffect(() => { load(); }, [load]);
 
-  const update = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
-
-  const sendRequest = async () => {
-    if (!form.deliverables.trim()) return toast.error('Add the deliverables you want');
-    const budget = parseFloat(form.budget) || 0;
-    const productValue = parseFloat(form.productValue) || 0;
-    if (!form.isBarter && budget <= 0) return toast.error('Add a budget greater than zero');
-    if (form.isBarter && productValue <= 0) return toast.error('Add the value of the product or service');
+  const sendRequest = async (payload) => {
     setSending(true);
     try {
-      await campaignAPI.create({
-        receiverId: id,
-        receiverType: 'creator',
-        campaignType: form.isBarter ? 'barter_product' : 'paid',
-        deliverables: form.deliverables,
-        budget: form.isBarter ? 0 : budget,
-        productValue: form.isBarter ? productValue : 0,
-        timeline: form.timeline,
-        brief: form.brief,
-        barterDetails: form.isBarter ? form.barterDetails : '',
-      });
+      const res = await campaignAPI.create(payload);
       toast.success('Request sent. You can track it on your dashboard.');
-      setDialogOpen(false);
-      setForm(emptyForm);
+      return res.data;
     } catch (e) {
       toast.error(getErrorMessage(e, 'Failed to send request'));
+      return null;
     } finally {
       setSending(false);
     }
@@ -99,7 +76,7 @@ const CreatorProfile = () => {
   const canRequest = user?.role === 'business' && !creator.isOwner;
   const prices = [
     ['Reel', creator.reelPrice], ['Story', creator.storyPrice], ['Post', creator.postPrice],
-    ['Carousel', creator.carouselPrice], ['Bundle', creator.bundlePrice],
+    ['Carousel', creator.carouselPrice], ['Bundle', creator.bundlePrice], ['UGC video (not posted)', creator.ugcPrice],
   ].filter(([, v]) => v > 0);
 
   return (
@@ -203,34 +180,8 @@ const CreatorProfile = () => {
         </section>
       </main>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>Send a collaboration request</DialogTitle>
-            <DialogDescription>The creator has 72 hours to accept. You pay only after they accept.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="barter">Barter instead of paid</Label>
-              <Switch id="barter" checked={form.isBarter} onCheckedChange={(v) => update('isBarter', v)} />
-            </div>
-            <div className="space-y-1"><Label>Deliverables</Label><Input value={form.deliverables} onChange={(e) => update('deliverables', e.target.value)} placeholder="1 reel + 2 stories" data-testid="deliverables-input" /></div>
-            {form.isBarter ? (
-              <>
-                <div className="space-y-1"><Label>Product or service value (₹)</Label><Input type="number" value={form.productValue} onChange={(e) => update('productValue', e.target.value)} /></div>
-                <div className="space-y-1"><Label>What you'll offer</Label><Input value={form.barterDetails} onChange={(e) => update('barterDetails', e.target.value)} placeholder="Meal for two" /></div>
-              </>
-            ) : (
-              <div className="space-y-1"><Label>Budget (₹)</Label><Input type="number" value={form.budget} onChange={(e) => update('budget', e.target.value)} placeholder={creator.reelPrice ? String(creator.reelPrice) : '5000'} data-testid="budget-input" /></div>
-            )}
-            <div className="space-y-1"><Label>Timeline</Label><Input value={form.timeline} onChange={(e) => update('timeline', e.target.value)} placeholder="Post by 30 Nov" /></div>
-            <div className="space-y-1"><Label>Brief</Label><Textarea value={form.brief} onChange={(e) => update('brief', e.target.value)} placeholder="What should the content show?" /></div>
-            <Button className="w-full" onClick={sendRequest} disabled={sending} data-testid="submit-request-btn">
-              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Send request'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <RequestDialog open={dialogOpen} onOpenChange={setDialogOpen} busy={sending} onSubmit={sendRequest}
+        target={{ id, type: 'creator', title: creator.identityUnlocked ? creator.name : `${creator.niche || 'Local'} creator`, subtitle: creator.location, suggestedBudget: creator.reelPrice || '', ugcPrice: creator.ugcPrice || 0 }} />
     </div>
   );
 };

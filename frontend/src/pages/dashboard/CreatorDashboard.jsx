@@ -10,6 +10,7 @@ import CollaborationRow from '../../components/orange/CollaborationRow';
 import CollaborationSheet from '../../components/orange/CollaborationSheet';
 import BrandCard from '../../components/orange/BrandCard';
 import RequestDialog from '../../components/orange/RequestDialog';
+import BarterTaxCard from '../../components/orange/BarterTaxCard';
 import InstagramCard from '../../components/orange/InstagramCard';
 import { Button } from '../../components/ui/button';
 import { Switch } from '../../components/ui/switch';
@@ -233,6 +234,7 @@ const CreatorDashboard = () => {
               </table>
             </div>
           ) : <EmptyState icon={Wallet} title="No earnings yet" body="Completed paid collaborations will be listed here." />}
+          <BarterTaxCard />
         </div>
       )}
 

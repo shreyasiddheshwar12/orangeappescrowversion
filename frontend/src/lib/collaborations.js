@@ -63,10 +63,10 @@ export const nextStep = (c, role, { incoming } = {}) => {
       }
       return business
         ? { who: 'them', label: 'The creator is making the content' }
-        : { who: 'you', label: 'Submit your content link', action: 'submit' };
+        : { who: 'you', label: c.deliverableFormat === 'ugc_only' ? 'Send a link to the video file' : 'Submit your content link', action: 'submit' };
     case 'link_submitted':
       return business
-        ? { who: 'you', label: 'Review the submitted content', action: 'verify' }
+        ? { who: 'you', label: c.deliverableFormat === 'ugc_only' ? 'Review the video the creator sent' : 'Review the submitted content', action: 'verify' }
         : { who: 'them', label: 'The brand is reviewing your content' };
     case 'link_verified':
       return business

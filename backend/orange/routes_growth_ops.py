@@ -180,7 +180,8 @@ def build_router(*, get_db: Callable, get_current_user: Callable, ensure_party: 
         creator_pid = c["receiverId"] if c.get("receiverType") == "creator" else c["senderId"]
         payload = {"receiverId": creator_pid, "receiverType": "creator", "campaignType": c["campaignType"], "deliverables": c.get("deliverables", ""),
                    "budget": c.get("budget") or 0, "productValue": c.get("productValue") or 0, "timeline": c.get("timeline", ""),
-                   "brief": c.get("brief", ""), "barterDetails": c.get("barterDetails", "")}
+                   "brief": c.get("brief", ""), "barterDetails": c.get("barterDetails", ""),
+                   "deliverableFormat": c.get("deliverableFormat") or "post", "usageRights": c.get("usageRights") or "organic", "partnershipAd": bool(c.get("partnershipAd"))}
         created = await create_request(payload, user)
         await get_db().campaigns.update_one({"id": created["id"]}, {"$set": {"repeatOf": campaign_id}})
         return created
