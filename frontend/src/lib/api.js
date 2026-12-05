@@ -46,8 +46,8 @@ const loadRazorpayCheckout = () => new Promise((resolve, reject) => {
   document.body.appendChild(script);
 });
 
-const openRazorpayPayment = async (campaignId) => {
-  const orderResponse = await api.post(`/payments/campaigns/${campaignId}/order`);
+const openRazorpayPayment = async (campaignId, createOrder = () => api.post(`/payments/campaigns/${campaignId}/order`)) => {
+  const orderResponse = await createOrder();
   const order = orderResponse.data;
   if (order.checkout === 'simulated') {
     // Development provider: no money moves. The backend settles the order and
@@ -172,6 +172,9 @@ export const campaignAPI = {
   confirmReceipt: (id) => api.post(`/campaigns/${id}/product-received`),
   submitLink: (id, link) => api.post(`/campaigns/${id}/submit-link?contentLink=${encodeURIComponent(link)}`),
   verifyLink: (id) => api.post(`/campaigns/${id}/verify-link`),
+  requestRevision: (id, feedback) => api.post(`/campaigns/${id}/request-revision`, { feedback }),
+  // Round 3 onwards: the brand pays the round fee, then the round opens.
+  payRevision: (id, feedback) => openRazorpayPayment(id, () => api.post(`/payments/campaigns/${id}/revision-order`, { feedback })),
   complete: (id) => api.post(`/campaigns/${id}/complete`),
   rate: (id, rating, feedback) => api.post(`/campaigns/${id}/rate?rating=${rating}&feedback=${encodeURIComponent(feedback)}`),
   report: (id, reason) => api.post(`/campaigns/${id}/report?reason=${encodeURIComponent(reason)}`),

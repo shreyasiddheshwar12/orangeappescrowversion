@@ -33,6 +33,8 @@ const completionChecks = (p) => [
   ['Instagram connected', !!p?.instagramVerified],
 ];
 
+const revisionEarned = (c) => (c.revisions || []).filter((r) => r.paid).reduce((s, r) => s + (r.creatorAmount || 0), 0);
+
 const CreatorDashboard = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -67,12 +69,16 @@ const CreatorDashboard = () => {
     // Pay-per-redemption bonuses, paid on top of the fee once settled.
     const bonuses = all.filter((c) => c.bonusStatus === 'settled' && c.bonusCreatorAmount > 0);
     const bonusSum = (status) => bonuses.filter((c) => (c.bonusPayoutStatus === 'released') === (status === 'released')).reduce((s, c) => s + c.bonusCreatorAmount, 0);
+    // Extra revision rounds the brand paid for, released with the main payout.
+    const rounds = all.flatMap((c) => (c.revisions || []).filter((r) => r.paid).map((r) => ({ ...r, status: c.status })));
+    const roundSum = (pred) => rounds.filter(pred).reduce((s, r) => s + (r.creatorAmount || 0), 0);
+    const doneIds = new Set(done.map((c) => c.id));
     return {
-      released: done.filter((c) => c.payoutStatus === 'released').reduce((s, c) => s + (c.creatorPayout || 0), 0) + bonusSum('released'),
-      pendingPayout: done.filter((c) => c.payoutStatus !== 'released').reduce((s, c) => s + (c.creatorPayout || 0), 0) + bonusSum('pending'),
-      inProgress: paid.filter((c) => IN_FLIGHT_STATES.includes(c.status)).reduce((s, c) => s + (c.creatorPayout || 0), 0),
+      released: done.filter((c) => c.payoutStatus === 'released').reduce((s, c) => s + (c.creatorPayout || 0), 0) + bonusSum('released') + roundSum((r) => r.payoutStatus === 'released'),
+      pendingPayout: done.filter((c) => c.payoutStatus !== 'released').reduce((s, c) => s + (c.creatorPayout || 0), 0) + bonusSum('pending') + roundSum((r) => r.payoutStatus === 'pending'),
+      inProgress: paid.filter((c) => IN_FLIGHT_STATES.includes(c.status)).reduce((s, c) => s + (c.creatorPayout || 0), 0) + roundSum((r) => IN_FLIGHT_STATES.includes(r.status)),
       completed: all.filter((c) => c.status === 'completed').length,
-      rows: [...done, ...bonuses.filter((c) => c.campaignType !== 'paid')],
+      rows: [...done, ...all.filter((c) => !doneIds.has(c.id) && c.status === 'completed' && (c.bonusCreatorAmount > 0 || revisionEarned(c) > 0))],
     };
   }, [all]);
 
@@ -229,8 +235,8 @@ const CreatorDashboard = () => {
                     <tr key={c.id} className="border-t border-border">
                       <td className="px-5 py-3"><p className="font-medium">{c.senderType === 'creator' ? c.receiverName : c.senderName}</p><p className="text-xs text-muted-foreground">{c.deliverables}</p></td>
                       <td className="px-5 py-3 text-muted-foreground">{new Date(c.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</td>
-                      <td className="num px-5 py-3 text-right font-semibold">{formatINR((c.campaignType === 'paid' ? c.creatorPayout || 0 : 0) + (c.bonusCreatorAmount || 0))}{c.bonusCreatorAmount > 0 && <span className="block text-[11px] font-normal text-muted-foreground">incl. {formatINR(c.bonusCreatorAmount)} redemption bonus</span>}</td>
-                      <td className="px-5 py-3 text-right">{(c.campaignType === 'paid' ? c.payoutStatus : c.bonusPayoutStatus) === 'released' ? <span className="text-sage-700">Released</span> : <span className="text-amber-700">Pending</span>}</td>
+                      <td className="num px-5 py-3 text-right font-semibold">{formatINR((c.campaignType === 'paid' ? c.creatorPayout || 0 : 0) + (c.bonusCreatorAmount || 0) + revisionEarned(c))}{c.bonusCreatorAmount > 0 && <span className="block text-[11px] font-normal text-muted-foreground">incl. {formatINR(c.bonusCreatorAmount)} redemption bonus</span>}{revisionEarned(c) > 0 && <span className="block text-[11px] font-normal text-muted-foreground">incl. {formatINR(revisionEarned(c))} for extra rounds</span>}</td>
+                      <td className="px-5 py-3 text-right">{(c.campaignType === 'paid' ? c.payoutStatus : (c.bonusPayoutStatus || (c.revisions || []).find((r) => r.paid)?.payoutStatus)) === 'released' ? <span className="text-sage-700">Released</span> : <span className="text-amber-700">Pending</span>}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -10,8 +10,8 @@ from pydantic import BaseModel, Field
 
 from . import deal_terms, ledger
 
-AD_CODE_STATES = ["paid", "in_progress", "link_submitted", "link_verified", "completed"]
-GIVEN_STATES = ["paid", "in_progress", "link_submitted", "link_verified", "completed", "disputed"]
+AD_CODE_STATES = ["paid", "in_progress", "link_submitted", "revision_requested", "link_verified", "completed"]
+GIVEN_STATES = ["paid", "in_progress", "link_submitted", "revision_requested", "link_verified", "completed", "disputed"]
 PENDING_STATES = ["requested", "accepted", "payment_pending"]
 
 

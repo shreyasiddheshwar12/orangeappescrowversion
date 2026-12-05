@@ -11,7 +11,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
-TRACKABLE = ["accepted", "payment_pending", "paid", "in_progress", "link_submitted", "link_verified", "completed"]
+TRACKABLE = ["accepted", "payment_pending", "paid", "in_progress", "link_submitted", "revision_requested", "link_verified", "completed"]
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L, easy to read aloud
 
 

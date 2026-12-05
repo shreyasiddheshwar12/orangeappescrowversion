@@ -56,6 +56,7 @@ export default function useCollaborations() {
     receive: (c) => run(`receive:${c.id}`, () => campaignAPI.confirmReceipt(c.id), 'Receipt confirmed'),
     submit: (c, link) => run(`submit:${c.id}`, () => campaignAPI.submitLink(c.id, link), 'Content submitted for review'),
     verify: (c) => run(`verify:${c.id}`, () => campaignAPI.verifyLink(c.id), (res) => res?.data?.message || 'Content approved'),
+    requestRevision: (c, feedback) => run(`revise:${c.id}`, () => (c.revisionPolicy?.nextIsPaid ? campaignAPI.payRevision(c.id, feedback) : campaignAPI.requestRevision(c.id, feedback)), (res) => res?.data?.message || 'Sent to the creator'),
     complete: (c) => run(`complete:${c.id}`, () => campaignAPI.complete(c.id), (res) => res?.data?.message || 'Collaboration completed'),
     rate: (c, rating, feedback) => run(`rate:${c.id}`, () => campaignAPI.rate(c.id, rating, feedback), 'Thanks for the rating'),
     adCode: (c, code) => run(`adcode:${c.id}`, () => complianceAPI.addAdCode(c.id, code), 'Ad code shared with the brand'),

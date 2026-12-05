@@ -3,7 +3,7 @@ import { ShieldCheck } from 'lucide-react';
 import { trustAPI } from '../../lib/api';
 
 const LABELS = {
-  onTime: 'On-time delivery', rating: 'Reviews', completion: 'Completion', response: 'Responds to requests', repeat: 'Repeat brands',
+  onTime: 'On-time delivery', rating: 'Reviews', completion: 'Completion', response: 'Responds to requests', repeat: 'Repeat brands', revisions: 'Rounds to approval',
   payment: 'Pays reliably', turnaround: 'Approves quickly',
 };
 

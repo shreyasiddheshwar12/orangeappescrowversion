@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, X, Loader2, MessageSquare, ExternalLink, Star, Flag, Instagram, ShieldCheck, BadgeInfo, Megaphone, Copy } from 'lucide-react';
+import { Check, X, Loader2, MessageSquare, ExternalLink, Star, Flag, Instagram, ShieldCheck, BadgeInfo, Megaphone, Copy, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../ui/sheet';
 import { Button } from '../ui/button';
@@ -11,11 +11,12 @@ import TrackingCard from './TrackingCard';
 import BonusCard from './BonusCard';
 import BrandInsightCard from './BrandInsightCard';
 import ProtectionNote from './ProtectionNote';
+import RevisionRounds from './RevisionRounds';
 import { STATUS_META, LIFECYCLE, TYPE_LABEL, counterpartName, counterpartInstagram, nextStep } from '../../lib/collaborations';
 import { formatINR } from '../../lib/format';
 import { usageWindow } from '../../lib/dealTerms';
 
-const AD_CODE_STATES = ['paid', 'in_progress', 'link_submitted', 'link_verified', 'completed'];
+const AD_CODE_STATES = ['paid', 'in_progress', 'link_submitted', 'revision_requested', 'link_verified', 'completed'];
 const copy = (text) => navigator.clipboard?.writeText(text).then(() => toast.success('Copied'), () => {});
 
 const Row = ({ label, children }) => (
@@ -40,7 +41,7 @@ const Lifecycle = ({ status }) => {
   );
 };
 
-const TRACKABLE = ['accepted', 'payment_pending', 'paid', 'in_progress', 'link_submitted', 'link_verified', 'completed'];
+const TRACKABLE = ['accepted', 'payment_pending', 'paid', 'in_progress', 'link_submitted', 'revision_requested', 'link_verified', 'completed'];
 
 const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy }) => {
   const navigate = useNavigate();
@@ -51,8 +52,10 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('');
   const [adCode, setAdCode] = useState('');
+  const [revising, setRevising] = useState(false);
+  const [changes, setChanges] = useState('');
 
-  useEffect(() => { setLink(''); setShipping(''); setFeedback(''); setRating(5); setReporting(false); setReason(''); setAdCode(''); }, [collab?.id]);
+  useEffect(() => { setLink(''); setShipping(''); setFeedback(''); setRating(5); setReporting(false); setReason(''); setAdCode(''); setRevising(false); setChanges(''); }, [collab?.id]);
 
   if (!collab) return null;
   const step = nextStep(collab, role, { incoming: collab._incoming });
@@ -62,6 +65,10 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
   const isCreator = role === 'creator';
   const ugc = collab.deliverableFormat === 'ugc_only';
   const rightsWindow = usageWindow(collab);
+  const policy = collab.revisionPolicy || {};
+  const rounds = collab.revisions || [];
+  const lastRound = rounds[rounds.length - 1];
+  const paidRounds = rounds.filter((r) => r.paid);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -118,10 +125,19 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
             )}
             {step.action === 'submit' && (
               <div className="mt-3 space-y-2">
+                {collab.status === 'revision_requested' && lastRound && (
+                  <div className="rounded-md border border-amber-100 bg-white p-3 text-sm" data-testid="revision-feedback">
+                    <p className="eyebrow mb-1">What the brand wants changed</p>
+                    <p className="whitespace-pre-line text-ink">{lastRound.feedback}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{lastRound.paid
+                      ? `This is a paid round: you receive ${formatINR(lastRound.creatorAmount)} for it when the collaboration completes.`
+                      : `Brands rate creators who get it right within ${policy.freeRounds || 2} rounds higher. Fewer rounds lift your TrustScore.`}</p>
+                  </div>
+                )}
                 <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder={ugc ? 'https://drive.google.com/… (anyone with the link can view)' : 'https://www.instagram.com/reel/…'} data-testid="content-link-input" />
                 {ugc && <p className="text-xs text-muted-foreground">Upload the video to Google Drive or Dropbox and paste the share link. Don't post it on your Instagram.</p>}
                 <Button className="w-full" disabled={!/^https?:\/\//.test(link) || !!busy} onClick={() => after(actions.submit(collab, link))} data-testid="submit-link-btn">
-                  {isBusy('submit') && <Loader2 className="animate-spin" />}Submit for review
+                  {isBusy('submit') && <Loader2 className="animate-spin" />}{collab.status === 'revision_requested' ? 'Resubmit for review' : 'Submit for review'}
                 </Button>
               </div>
             )}
@@ -133,6 +149,23 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
                 <Button className="w-full" disabled={!!busy} onClick={() => after(actions.verify(collab))} data-testid="verify-btn">
                   {isBusy('verify') ? <Loader2 className="animate-spin" /> : <Check />}Approve content
                 </Button>
+                {policy.canRequest && (revising ? (
+                  <div className="space-y-2 rounded-lg border border-border bg-white p-3" data-testid="revision-form">
+                    <p className="text-sm font-medium text-ink">Round {policy.nextRound} of {policy.maxRounds}: {policy.nextIsPaid ? `${formatINR(policy.fee)}, paid to the creator` : `free (${policy.freeLeft} of ${policy.freeRounds} free left)`}</p>
+                    <Textarea value={changes} onChange={(e) => setChanges(e.target.value)} placeholder="Be specific so the creator can fix it in one go. For example: show the cold brew in the first 3 seconds." data-testid="revision-feedback-input" />
+                    {policy.nextIsPaid && <p className="text-xs text-muted-foreground">You've used your free rounds. The fee is held by Orange and released to the creator when you complete the collaboration.</p>}
+                    <div className="flex gap-2">
+                      <Button className="flex-1" variant={policy.nextIsPaid ? 'default' : 'secondary'} disabled={changes.trim().length < 10 || !!busy} onClick={() => after(actions.requestRevision(collab, changes.trim()))} data-testid="send-revision-btn">
+                        {isBusy('revise') && <Loader2 className="animate-spin" />}{policy.nextIsPaid ? `Pay ${formatINR(policy.fee)} and send` : 'Send to the creator'}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setRevising(false)}>Cancel</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button variant="outline" className="w-full" disabled={!!busy} onClick={() => setRevising(true)} data-testid="ask-changes-btn">
+                    <RotateCcw />Ask for changes{policy.nextIsPaid ? ` (${formatINR(policy.fee)})` : ` (${policy.freeLeft} free left)`}
+                  </Button>
+                ))}
               </div>
             )}
             {step.action === 'complete' && (
@@ -156,6 +189,8 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
               </div>
             )}
           </div>
+
+          {(rounds.length > 0 || ['link_submitted', 'revision_requested'].includes(collab.status)) && <RevisionRounds rounds={rounds} policy={policy} isCreator={isCreator} />}
 
           {collab.asci?.required && isCreator && !['completed', 'cancelled'].includes(collab.status) && (
             <div className="flex gap-3 rounded-lg border border-plum-100 bg-plum-50 p-4 text-sm" data-testid="asci-reminder">
@@ -210,6 +245,7 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
                 {(collab.usageRightsFee > 0 || collab.bonusPool > 0) && <Row label="Paid into Orange">{formatINR(collab.escrowAmount)}</Row>}
                 <Row label="Orange commission (10%)">{formatINR(collab.platformCommission)}</Row>
                 <Row label="Creator receives">{formatINR(collab.creatorPayout)}</Row>
+                {paidRounds.length > 0 && <Row label={`Extra revision rounds (${paidRounds.length})`}>{formatINR(policy.paidTotal)}{isCreator ? ` · you get ${formatINR(paidRounds.reduce((t, r) => t + r.creatorAmount, 0))}` : ''}</Row>}
                 <Row label="Payment">{collab.status === 'completed' ? 'Released' : collab.paymentStatus === 'paid' ? 'Held by Orange' : 'Not paid yet'}</Row>
                 {collab.payoutStatus && <Row label="Payout">{collab.payoutStatus === 'released' ? 'Released' : 'Pending creator payout setup'}</Row>}
               </>
@@ -217,6 +253,7 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
               <>
                 <Row label="Product or service value">{formatINR(collab.productValue)}</Row>
                 <Row label="Orange barter fee">{formatINR(collab.barterFee)}</Row>
+                {paidRounds.length > 0 && <Row label={`Extra revision rounds (${paidRounds.length})`}>{formatINR(policy.paidTotal)}{isCreator ? ` · you get ${formatINR(paidRounds.reduce((t, r) => t + r.creatorAmount, 0))}` : ''}</Row>}
                 {collab.bonusPool > 0 && <Row label="Redemption bonus (held)">{formatINR(collab.bonusPool)}</Row>}
                 <Row label="Fee">{collab.paymentStatus === 'paid' ? 'Paid' : 'Not paid yet'}</Row>
               </>

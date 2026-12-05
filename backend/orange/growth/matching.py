@@ -13,7 +13,7 @@ from typing import Optional
 from ..trust import creator_trust
 
 WEIGHTS = {"niche": 25, "location": 20, "price": 20, "trust": 15, "engagement": 10, "language": 5, "availability": 5}
-IN_FLIGHT = ["requested", "accepted", "payment_pending", "paid", "in_progress", "link_submitted", "link_verified"]
+IN_FLIGHT = ["requested", "accepted", "payment_pending", "paid", "in_progress", "link_submitted", "revision_requested", "link_verified"]
 TRUST_MIN_COMPLETED = 3
 
 

@@ -32,3 +32,8 @@ export const usageWindow = (c) => {
 
 export const TDS_194R_THRESHOLD = 20000;
 export const tdsNote = (amount) => `Barter to this creator this financial year would reach ${formatINR(amount)}. Above ${formatINR(TDS_194R_THRESHOLD)}, Section 194R asks you to deduct 10% TDS on it.`;
+
+// Revision rounds. Mirrors backend/orange/revisions.py.
+export const FREE_REVISION_ROUNDS = 2;
+/** One extra round: 10% of the creator's fee (barter: of the value), at least Rs 250, in steps of Rs 50. */
+export const revisionFee = (base) => Math.max(250, Math.floor((Number(base) || 0) * 0.1 / 50 + 0.5) * 50);

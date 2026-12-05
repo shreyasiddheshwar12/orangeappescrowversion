@@ -28,6 +28,8 @@ from orange import instagram as instagram_stats
 from orange.routes_instagram import build_router as build_instagram_router
 from orange.routes_compliance import build_router as build_compliance_router
 from orange.routes_brand_insight import build_router as build_brand_insight_router
+from orange import revisions
+from orange.revisions import build_router as build_revisions_router
 from orange import deal_terms
 
 ROOT_DIR = Path(__file__).parent
@@ -57,7 +59,7 @@ INSTAGRAM_REDIRECT_URI = os.environ.get('INSTAGRAM_REDIRECT_URI') or os.environ.
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:3000')
 CORS_ORIGINS = [x.strip() for x in os.environ.get('CORS_ORIGINS', FRONTEND_URL).split(',') if x.strip()]
 INSTAGRAM_SCOPES = instagram_stats.SCOPES
-COLLAB_STATES = ['requested','accepted','payment_pending','paid','in_progress','link_submitted','link_verified','completed','disputed','cancelled']
+COLLAB_STATES = ['requested','accepted','payment_pending','paid','in_progress','link_submitted','revision_requested','link_verified','completed','disputed','cancelled']
 _prod = hardening.is_production()
 app = FastAPI(title='Orange - Creator-Brand Collaboration Platform API', docs_url=None if _prod else '/docs', redoc_url=None if _prod else '/redoc', openapi_url=None if _prod else '/openapi.json')
 api_router = APIRouter(prefix='/api')
@@ -104,7 +106,7 @@ class PublicBrandProfile(BaseModel):
 class CampaignCreate(BaseModel):
     receiverId:str; receiverType:Literal['creator','brand']; campaignType:Literal['paid','barter_product','barter_service']; deliverables:str; budget:Optional[float]=0; productValue:Optional[float]=0; timeline:Optional[str]=''; brief:Optional[str]=''; barterDetails:Optional[str]=''; deliverableFormat:Literal['post','ugc_only']='post'; usageRights:Literal['organic','repost','paid_ads_30','paid_ads_90']='organic'; partnershipAd:bool=False; perRedemption:float=0; redemptionCap:int=0
 class CampaignResponse(BaseModel):
-    id:str; senderId:str; senderType:str; senderName:str; receiverId:str; receiverType:str; receiverName:str; campaignType:str; deliverables:str; budget:float; productValue:float; barterFee:float; timeline:str; brief:str; barterDetails:str; status:str; paymentStatus:str; escrowAmount:float; platformCommission:float; creatorPayout:float; identityUnlocked:bool; chatEnabled:bool; contentLink:Optional[str]=None; linkVerified:bool=False; shippingDetails:Optional[str]=None; productReceived:bool=False; senderInstagram:Optional[str]=None; receiverInstagram:Optional[str]=None; createdAt:str; updatedAt:str; expiresAt:Optional[str]=None; payoutStatus:Optional[str]=None; ratedByMe:bool=False; growthCampaignId:Optional[str]=None; deliverableFormat:str='post'; usageRights:str='organic'; usageRightsLabel:str=''; usageRightsDays:Optional[int]=None; usageRightsFee:float=0; usageRightsEndsAt:Optional[str]=None; partnershipAd:bool=False; adCode:Optional[str]=None; adCodeAddedAt:Optional[str]=None; asci:dict={}; perRedemption:float=0; redemptionCap:int=0; bonusPool:float=0; bonusStatus:Optional[str]=None; bonusWindowEndsAt:Optional[str]=None; bonusRedemptions:Optional[int]=None; bonusCreatorAmount:Optional[float]=None; bonusRefund:Optional[float]=None; bonusPayoutStatus:Optional[str]=None
+    id:str; senderId:str; senderType:str; senderName:str; receiverId:str; receiverType:str; receiverName:str; campaignType:str; deliverables:str; budget:float; productValue:float; barterFee:float; timeline:str; brief:str; barterDetails:str; status:str; paymentStatus:str; escrowAmount:float; platformCommission:float; creatorPayout:float; identityUnlocked:bool; chatEnabled:bool; contentLink:Optional[str]=None; linkVerified:bool=False; shippingDetails:Optional[str]=None; productReceived:bool=False; senderInstagram:Optional[str]=None; receiverInstagram:Optional[str]=None; createdAt:str; updatedAt:str; expiresAt:Optional[str]=None; payoutStatus:Optional[str]=None; ratedByMe:bool=False; growthCampaignId:Optional[str]=None; deliverableFormat:str='post'; usageRights:str='organic'; usageRightsLabel:str=''; usageRightsDays:Optional[int]=None; usageRightsFee:float=0; usageRightsEndsAt:Optional[str]=None; partnershipAd:bool=False; adCode:Optional[str]=None; adCodeAddedAt:Optional[str]=None; asci:dict={}; perRedemption:float=0; redemptionCap:int=0; bonusPool:float=0; bonusStatus:Optional[str]=None; bonusWindowEndsAt:Optional[str]=None; bonusRedemptions:Optional[int]=None; bonusCreatorAmount:Optional[float]=None; bonusRefund:Optional[float]=None; bonusPayoutStatus:Optional[str]=None; revisions:list=[]; revisionPolicy:dict={}
 class Attachment(BaseModel): url:str; type:Literal['image','video','file']='file'; name:Optional[str]=None; size:Optional[int]=None
 class MessageCreate(BaseModel): content:str=''; attachments:Optional[List[Attachment]]=None
 class MessageResponse(BaseModel): id:str; campaignId:str; senderId:str; senderType:str; content:str; blocked:bool=False; flagged:bool=False; attachments:List[Attachment]=[]; createdAt:str
@@ -132,7 +134,7 @@ def measured_engagement(x:dict)->Optional[float]:
     return x.get('engagementRate') if x.get('engagementMeasured') and x.get('engagementRate') is not None else None
 def check_blocked_content(message:str)->bool: return any(re.search(p,message.lower(),re.I) for p in BLOCKED_PATTERNS)
 def mask_campaign_identity(c,current_user_id):
-    x={**c,**deal_terms.deal_fields(c)}; x['ratedByMe']=current_user_id in (c.get('ratedBy') or [])
+    x={**c,**deal_terms.deal_fields(c)}; x['revisionPolicy']=revisions.policy(c); x['ratedByMe']=current_user_id in (c.get('ratedBy') or [])
     if not x.get('identityUnlocked',False):
         if x.get('senderUserId')!=current_user_id: x['senderName']='Brand' if x.get('senderType')=='business' else 'Creator'
         if x.get('receiverUserId')!=current_user_id: x['receiverName']='Creator' if x.get('receiverType')=='creator' else 'Brand'
@@ -426,7 +428,8 @@ async def create_campaign(campaign:CampaignCreate,current_user=Depends(get_curre
         if product_value<=0: raise HTTPException(status_code=400,detail='Barter value must be greater than zero')
         barter_fee=round(product_value*BARTER_FEE_PERCENT/100,2); escrow=bonus_pool
     now=datetime.now(timezone.utc); sname=sender.get('brandName') if current_user['role']=='business' else sender.get('name'); rname=receiver.get('name') if campaign.receiverType=='creator' else receiver.get('brandName')
-    doc={'id':str(uuid.uuid4()),'senderId':sender['id'],'senderUserId':current_user['id'],'senderType':current_user['role'],'senderName':sname,'senderInstagram':sender.get('instagramUsername'),'receiverId':receiver['id'],'receiverUserId':receiver['userId'],'receiverType':campaign.receiverType,'receiverName':rname,'receiverInstagram':receiver.get('instagramUsername'),'campaignType':campaign.campaignType,'deliverables':campaign.deliverables,'budget':campaign.budget or 0,'productValue':product_value,'barterFee':barter_fee,'timeline':campaign.timeline or '','brief':campaign.brief or '','barterDetails':campaign.barterDetails or '','status':'requested','statusHistory':[{'status':'requested','at':now.isoformat()}],'paymentStatus':'pending','escrowAmount':escrow,'platformCommission':commission,'creatorPayout':payout,'identityUnlocked':False,'chatEnabled':False,'contentLink':None,'linkVerified':False,'shippingDetails':None,'productReceived':False,'deliverableFormat':fmt,'usageRights':usage,'usageRightsFee':usage_fee,'usageRightsEndsAt':None,'partnershipAd':partnership_ad,'adCode':None,'perRedemption':per_redemption,'redemptionCap':redemption_cap,'bonusPool':bonus_pool,'bonusStatus':None,'createdAt':now.isoformat(),'updatedAt':now.isoformat(),'expiresAt':(now+timedelta(hours=REQUEST_EXPIRY_HOURS)).isoformat()}
+    doc={'id':str(uuid.uuid4()),'senderId':sender['id'],'senderUserId':current_user['id'],'senderType':current_user['role'],'senderName':sname,'senderInstagram':sender.get('instagramUsername'),'receiverId':receiver['id'],'receiverUserId':receiver['userId'],'receiverType':campaign.receiverType,'receiverName':rname,'receiverInstagram':receiver.get('instagramUsername'),'campaignType':campaign.campaignType,'deliverables':campaign.deliverables,'budget':campaign.budget or 0,'productValue':product_value,'barterFee':barter_fee,'timeline':campaign.timeline or '','brief':campaign.brief or '','barterDetails':campaign.barterDetails or '','status':'requested','statusHistory':[{'status':'requested','at':now.isoformat()}],'paymentStatus':'pending','escrowAmount':escrow,'platformCommission':commission,'creatorPayout':payout,'identityUnlocked':False,'chatEnabled':False,'contentLink':None,'linkVerified':False,'shippingDetails':None,'productReceived':False,'deliverableFormat':fmt,'usageRights':usage,'usageRightsFee':usage_fee,'usageRightsEndsAt':None,'partnershipAd':partnership_ad,'adCode':None,'perRedemption':per_redemption,'redemptionCap':redemption_cap,'bonusPool':bonus_pool,'bonusStatus':None,'revisions':[],'createdAt':now.isoformat(),'updatedAt':now.isoformat(),'expiresAt':(now+timedelta(hours=REQUEST_EXPIRY_HOURS)).isoformat()}
+    doc['revisionFee']=revisions.fee_for(doc)
     await db.campaigns.insert_one(doc); return CampaignResponse(**mask_campaign_identity(doc,current_user['id']))
 @campaign_router.get('/incoming',response_model=List[CampaignResponse])
 async def incoming(current_user=Depends(get_current_user)):
@@ -483,7 +486,11 @@ async def settle_simulated_order(order_id:str,current_user=Depends(get_current_u
     try: return await provider.settle_order(order_id)
     except PaymentError as exc: raise payment_http_error(exc)
 
+async def refund_payment(mode,payment_id,amount,c):
+    try: return await active_provider(mode).refund(payment_id,int(round(amount*100)),{'campaign_id':c['id'],'reason':'revision round no longer needed'})
+    except PaymentError as exc: raise payment_http_error(exc)
 async def finalize_verified_payment(c,payment_record,razorpay_payment_id):
+    if payment_record.get('paymentType')=='revision_fee': return await revisions.finalize_paid_round(db,c,payment_record,razorpay_payment_id,refund=refund_payment,commission_percent=PLATFORM_COMMISSION_PERCENT)
     now=datetime.now(timezone.utc).isoformat(); identity=c['campaignType']=='paid'; mode=payment_record.get('mode','razorpay')
     await db.payments.update_one({'id':payment_record['id']},{'$set':{'status':'paid','razorpayPaymentId':razorpay_payment_id,'providerPaymentId':razorpay_payment_id,'signatureVerified':True,'paidAt':now,'updatedAt':now}})
     await db.campaigns.update_one({'id':c['id']},{'$set':{'status':'paid','paymentStatus':'paid','identityUnlocked':identity,'chatEnabled':True,'razorpayPaymentId':razorpay_payment_id,'paymentProvider':mode,'paymentVerifiedAt':now,'updatedAt':now},'$push':history('paid')})
@@ -558,8 +565,9 @@ async def submit_link(campaign_id:str,contentLink:str=Query(...),current_user=De
     c=await db.campaigns.find_one({'id':campaign_id},{'_id':0});
     if not c: raise HTTPException(status_code=404,detail='Campaign not found')
     if current_user['id']!=creator_user_id(c): raise HTTPException(status_code=403,detail='Only the creator can submit content')
-    if c['status'] not in ['paid','in_progress']: raise HTTPException(status_code=400,detail='Campaign must be paid/in progress')
+    if c['status'] not in ['paid','in_progress','revision_requested']: raise HTTPException(status_code=400,detail='Campaign must be paid/in progress')
     if not re.match(r'^https?://',contentLink): raise HTTPException(status_code=400,detail='Please submit a valid URL')
+    await revisions.mark_resubmitted(db,c,contentLink)
     await db.campaigns.update_one({'id':campaign_id},{'$set':{'contentLink':contentLink,'status':'link_submitted','updatedAt':datetime.now(timezone.utc).isoformat()},'$push':history('link_submitted')}); return {'success':True,'message':'Content link submitted for verification','contentLink':contentLink}
 @campaign_router.post('/{campaign_id}/verify-link')
 async def verify_link(campaign_id:str,current_user=Depends(get_current_user)):
@@ -611,7 +619,8 @@ async def complete(campaign_id:str,current_user=Depends(get_current_user)):
     if c['campaignType']=='paid':
         await ledger.record(db,campaign_id=campaign_id,entry_type='payout_released' if result['released'] else 'payout_pending',amount=result['amount'],provider=mode,payment_id=c.get('razorpayPaymentId'),meta={'transferId':result.get('transferId'),'reason':result.get('reason')})
         await ledger.record(db,campaign_id=campaign_id,entry_type='commission',amount=c.get('platformCommission',0),provider=mode,payment_id=c.get('razorpayPaymentId'))
-    await db.creator_profiles.update_one({'userId':creator_user_id(c)},{'$inc':{'totalCollabs':1}}); return {'success':True,'status':'completed','payoutAmount':result['amount'],'payoutStatus':'released' if result['released'] else 'pending','message':('Campaign completed! Creator payout released.' if result['released'] else 'Campaign completed. Creator payout is pending linked-account setup.')+(' (simulated payment, no money moved)' if mode=='simulated' else '')}
+    extra=await revisions.release_fees(db,c,transfer_to_creator)
+    await db.creator_profiles.update_one({'userId':creator_user_id(c)},{'$inc':{'totalCollabs':1}}); return {'success':True,'status':'completed','payoutAmount':result['amount'],'revisionPayout':round(sum(x['amount'] for x in extra),2),'payoutStatus':'released' if result['released'] else 'pending','message':('Campaign completed! Creator payout released.' if result['released'] else 'Campaign completed. Creator payout is pending linked-account setup.')+(' (simulated payment, no money moved)' if mode=='simulated' else '')}
 @campaign_router.post('/{campaign_id}/rate')
 async def rate(campaign_id:str,rating:int=Query(...,ge=1,le=5),feedback:str=Query(...,min_length=10),current_user=Depends(get_current_user)):
     c=await db.campaigns.find_one({'id':campaign_id},{'_id':0});
@@ -663,7 +672,7 @@ async def seed(current_user=None):
 @admin_router.get('/stats')
 async def stats(current_user=Depends(get_current_user)):
     if not current_user.get('isAdmin',False): raise HTTPException(status_code=403,detail='Admin access required')
-    outstanding=await db.campaigns.aggregate([{'$match':{'campaignType':'paid','paymentStatus':'paid','status':{'$ne':'completed'}}},{'$group':{'_id':None,'total':{'$sum':'$escrowAmount'}}}]).to_list(1); return {'totalUsers':await db.users.count_documents({}),'totalCreators':await db.creator_profiles.count_documents({}),'totalBrands':await db.brand_profiles.count_documents({}),'totalCampaigns':await db.campaigns.count_documents({}),'activeCampaigns':await db.campaigns.count_documents({'status':{'$in':['requested','accepted','payment_pending','paid','in_progress','link_submitted','link_verified']}}),'completedCampaigns':await db.campaigns.count_documents({'status':'completed'}),'pendingReports':await db.reports.count_documents({'status':'pending'}),'blacklistedCreators':await db.creator_profiles.count_documents({'isBlacklisted':True}),'bypassAttempts':await db.bypass_attempts.count_documents({}),'escrowValue':outstanding[0]['total'] if outstanding else 0}
+    outstanding=await db.campaigns.aggregate([{'$match':{'campaignType':'paid','paymentStatus':'paid','status':{'$ne':'completed'}}},{'$group':{'_id':None,'total':{'$sum':'$escrowAmount'}}}]).to_list(1); return {'totalUsers':await db.users.count_documents({}),'totalCreators':await db.creator_profiles.count_documents({}),'totalBrands':await db.brand_profiles.count_documents({}),'totalCampaigns':await db.campaigns.count_documents({}),'activeCampaigns':await db.campaigns.count_documents({'status':{'$in':['requested','accepted','payment_pending','paid','in_progress','link_submitted','revision_requested','link_verified']}}),'completedCampaigns':await db.campaigns.count_documents({'status':'completed'}),'pendingReports':await db.reports.count_documents({'status':'pending'}),'blacklistedCreators':await db.creator_profiles.count_documents({'isBlacklisted':True}),'bypassAttempts':await db.bypass_attempts.count_documents({}),'escrowValue':outstanding[0]['total'] if outstanding else 0}
 @admin_router.get('/reports')
 async def reports(current_user=Depends(get_current_user)):
     if not current_user.get('isAdmin',False): raise HTTPException(status_code=403,detail='Admin access required')
@@ -671,15 +680,16 @@ async def reports(current_user=Depends(get_current_user)):
 @admin_router.post('/blacklist/{user_id}')
 async def blacklist(user_id:str,reason:str=Query(...),current_user=Depends(get_current_user)):
     if not current_user.get('isAdmin',False): raise HTTPException(status_code=403,detail='Admin access required')
-    await db.users.update_one({'id':user_id},{'$set':{'isBlacklisted':True}}); await db.creator_profiles.update_one({'userId':user_id},{'$set':{'isBlacklisted':True}}); await db.campaigns.update_many({'$or':[{'senderUserId':user_id},{'receiverUserId':user_id}], 'status':{'$in':['requested','accepted','paid','in_progress','link_submitted','link_verified']}},{'$set':{'status':'cancelled','updatedAt':datetime.now(timezone.utc).isoformat()}}); return {'success':True,'message':'User blacklisted'}
+    await db.users.update_one({'id':user_id},{'$set':{'isBlacklisted':True}}); await db.creator_profiles.update_one({'userId':user_id},{'$set':{'isBlacklisted':True}}); await db.campaigns.update_many({'$or':[{'senderUserId':user_id},{'receiverUserId':user_id}], 'status':{'$in':['requested','accepted','paid','in_progress','link_submitted','revision_requested','link_verified']}},{'$set':{'status':'cancelled','updatedAt':datetime.now(timezone.utc).isoformat()}}); return {'success':True,'message':'User blacklisted'}
 
 async def growth_create_request(payload:dict,user:dict)->dict: return (await create_campaign(CampaignCreate(**payload),current_user=user)).model_dump()
 growth_router=build_growth_router(lambda: db,get_current_user,growth_create_request)
 ops_router=build_ops_router(get_db=lambda: db,get_current_user=get_current_user,ensure_party=ensure_party,brand_user_id=brand_user_id,creator_user_id=creator_user_id,create_request=growth_create_request,backend_url=lambda: os.environ.get('BACKEND_PUBLIC_URL','http://localhost:8000'),frontend_url=lambda: FRONTEND_URL)
 compliance_router=build_compliance_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,creator_user_id=creator_user_id,transfer_to_creator=lambda c,amount: transfer_to_creator(c,amount),refund_to_brand=lambda c,amount: refund_to_brand(c,amount),commission_percent=PLATFORM_COMMISSION_PERCENT)
+revisions_router=build_revisions_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,active_provider=lambda: active_provider(),commission_percent=PLATFORM_COMMISSION_PERCENT)
 brand_insight_router=build_brand_insight_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,creator_user_id=creator_user_id)
 instagram_router=build_instagram_router(get_db=lambda: db,get_current_user=get_current_user,identity_unlocked_between=identity_unlocked_between)
-api_router.include_router(compliance_router); api_router.include_router(brand_insight_router); api_router.include_router(instagram_router); api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
+api_router.include_router(compliance_router); api_router.include_router(revisions_router); api_router.include_router(brand_insight_router); api_router.include_router(instagram_router); api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
 app.include_router(api_router)
 app.add_api_route('/api/health',hardening.health_route(lambda: db),methods=['GET'])
 app.add_api_route('/api/live',lambda: {'status':'ok'},methods=['GET'])  # process is up; used by the host's health check
