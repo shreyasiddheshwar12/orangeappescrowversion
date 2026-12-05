@@ -18,7 +18,7 @@ from test_growth import auth, brand, creator, signup
 @pytest.fixture()
 def client(monkeypatch):
     monkeypatch.setattr(server, "db", AsyncMongoMockClient()["orange_genie"])
-    for key in ("ANTHROPIC_API_KEY", "PAYMENT_PROVIDER", "APP_ENV"):
+    for key in ("ANTHROPIC_API_KEY", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "PAYMENT_PROVIDER", "APP_ENV"):
         monkeypatch.delenv(key, raising=False)
     with TestClient(server.app) as c:
         yield c
