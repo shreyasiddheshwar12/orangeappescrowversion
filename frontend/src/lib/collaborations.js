@@ -2,8 +2,8 @@
 // The brand is always the payer and the reviewer. The creator delivers.
 import { formatINR } from './format';
 
-export const ACTIVE_STATES = ['requested', 'accepted', 'payment_pending', 'paid', 'in_progress', 'link_submitted', 'link_verified'];
-export const IN_FLIGHT_STATES = ['paid', 'in_progress', 'link_submitted', 'link_verified'];
+export const ACTIVE_STATES = ['requested', 'accepted', 'payment_pending', 'paid', 'in_progress', 'link_submitted', 'revision_requested', 'link_verified'];
+export const IN_FLIGHT_STATES = ['paid', 'in_progress', 'link_submitted', 'revision_requested', 'link_verified'];
 
 export const STATUS_META = {
   requested: { label: 'Requested', tone: 'amber', step: 0 },
@@ -12,6 +12,7 @@ export const STATUS_META = {
   paid: { label: 'In production', tone: 'plum', step: 2 },
   in_progress: { label: 'In production', tone: 'plum', step: 2 },
   link_submitted: { label: 'Content to review', tone: 'orange', step: 3 },
+  revision_requested: { label: 'Changes requested', tone: 'amber', step: 3 },
   link_verified: { label: 'Approved', tone: 'sage', step: 4 },
   completed: { label: 'Completed', tone: 'sage', step: 5 },
   disputed: { label: 'In dispute', tone: 'brick', step: -1 },
@@ -68,6 +69,12 @@ export const nextStep = (c, role, { incoming } = {}) => {
       return business
         ? { who: 'you', label: c.deliverableFormat === 'ugc_only' ? 'Review the video the creator sent' : 'Review the submitted content', action: 'verify' }
         : { who: 'them', label: 'The brand is reviewing your content' };
+    case 'revision_requested': {
+      const round = (c.revisions || []).length;
+      return business
+        ? { who: 'them', label: `The creator is making your changes (round ${round})` }
+        : { who: 'you', label: `Make the changes and resubmit (round ${round})`, action: 'submit' };
+    }
     case 'link_verified':
       return business
         ? { who: 'you', label: c.campaignType === 'paid' ? 'Complete and release the payout' : 'Mark the collaboration complete', action: 'complete' }

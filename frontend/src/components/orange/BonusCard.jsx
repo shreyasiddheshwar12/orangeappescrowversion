@@ -5,7 +5,7 @@ import { complianceAPI } from '../../lib/api';
 import { formatINR } from '../../lib/format';
 import { formatDate } from '../../lib/dealTerms';
 
-const LIVE = ['paid', 'in_progress', 'link_submitted', 'link_verified', 'completed'];
+const LIVE = ['paid', 'in_progress', 'link_submitted', 'revision_requested', 'link_verified', 'completed'];
 
 /** Pay per redeemed offer: progress while redemptions count, then the settled split. */
 const BonusCard = ({ collab, isBrand, onSettle, busy }) => {

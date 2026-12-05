@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, BadgeInfo, Loader2, Send } from 'lucide-react';
+import { AlertTriangle, BadgeInfo, Loader2, RotateCcw, Send } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -8,7 +8,7 @@ import { Textarea } from '../ui/textarea';
 import { Switch } from '../ui/switch';
 import { formatINR } from '../../lib/format';
 import { complianceAPI } from '../../lib/api';
-import { FORMATS, USAGE_OPTIONS, isAdsOption, premiumFor, TDS_194R_THRESHOLD, tdsNote } from '../../lib/dealTerms';
+import { FORMATS, USAGE_OPTIONS, isAdsOption, premiumFor, revisionFee, TDS_194R_THRESHOLD, tdsNote } from '../../lib/dealTerms';
 
 const TYPES = [
   { value: 'paid', label: 'Paid', hint: 'Money held by Orange until content is approved' },
@@ -202,6 +202,12 @@ const RequestDialog = ({ open, onOpenChange, target, onSubmit, busy }) => {
               <div className="flex justify-between font-semibold"><span>Brand pays into Orange</span><span className="num">{formatINR(total)}</span></div>
               <div className="flex justify-between text-muted-foreground"><span>Creator receives after 10% Orange commission</span><span className="num">{formatINR((budget + usageFee) * 0.9)}{pool > 0 ? ' + bonus' : ''}</span></div>
             </div>
+          )}
+          {(paid ? budget > 0 : value > 0) && (
+            <p className="flex gap-2 text-xs text-muted-foreground" data-testid="revision-terms">
+              <RotateCcw className="h-4 w-4 shrink-0" />
+              <span>Includes 2 rounds of changes. Extra rounds cost {formatINR(revisionFee(paid ? budget : value))} each, paid to the creator. Up to 5 rounds.</span>
+            </p>
           )}
           {tds && tds.afterThis > TDS_194R_THRESHOLD && (
             <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" data-testid="tds-warning">
