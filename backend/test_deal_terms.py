@@ -48,8 +48,8 @@ def request(client, bt, creator, **extra):
     return client.post("/api/campaigns/", headers=auth(bt), json=body)
 
 
-def pay(client, ct, bt, camp_id):
-    assert client.patch(f"/api/campaigns/{camp_id}/respond?action=accept", headers=auth(ct)).status_code == 200
+def pay(client, ct, bt, camp_id, consent=True):
+    assert client.patch(f"/api/campaigns/{camp_id}/respond?action=accept&revealConsent={str(consent).lower()}", headers=auth(ct)).status_code == 200
     order = client.post(f"/api/payments/campaigns/{camp_id}/order", headers=auth(bt)).json()
     settled = client.post(f"/api/payments/simulated/{order['orderId']}/settle", headers=auth(bt)).json()
     assert client.post(f"/api/payments/campaigns/{camp_id}/verify", headers=auth(bt), json=settled).status_code == 200
@@ -152,7 +152,7 @@ def test_older_collaborations_without_deal_options_still_load(client):
 def test_barter_tracker_flags_194r_threshold(client):
     ct, bt, creator = people(client)
     first = request(client, bt, creator, campaignType="barter_product", productValue=15000, budget=0).json()
-    pay(client, ct, bt, first["id"])
+    pay(client, ct, bt, first["id"], consent=False)  # paid, but the creator hasn't agreed to the reveal
     check = client.get(f"/api/compliance/barter-194r/check?creatorProfileId={creator['id']}&value=8000", headers=auth(bt)).json()
     assert check["given"] == 15000 and check["afterThis"] == 23000 and check["crosses"] is True and check["alreadyOver"] is False
     small = client.get(f"/api/compliance/barter-194r/check?creatorProfileId={creator['id']}&value=4000", headers=auth(bt)).json()
@@ -165,7 +165,7 @@ def test_barter_tracker_flags_194r_threshold(client):
     assert row["given"] == 15000 and row["pending"] == 8000 and row["wouldCross"] and not row["overThreshold"]
     assert row["name"] == "Food creator, Baner"  # name hidden until the collaboration unlocks it
 
-    pay(client, ct, bt, second["id"])
+    pay(client, ct, bt, second["id"], consent=False)
     row = client.get("/api/compliance/barter-194r", headers=auth(bt)).json()["rows"][0]
     assert row["given"] == 23000 and row["overThreshold"] and row["remaining"] == 0 and row["collaborations"] == 2
 

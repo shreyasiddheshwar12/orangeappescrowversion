@@ -88,6 +88,10 @@ def build_router(*, get_db: Callable, get_current_user: Callable,
         if hidden:
             raise HTTPException(status_code=404, detail="Creator not found")
         unlocked = await identity_unlocked_between(user, p["userId"])
+        ident = await db.orange_identities.find_one({"userId": p["userId"]}, {"_id": 0}) or {}
+        vis = ident.get("visibility") or {}
+        show_name = unlocked and vis.get("showRealName", True)
+        show_ig = unlocked and vis.get("showInstagram", True)
         stats = await own_stats(p["userId"])
         if instagram.is_stale(stats):
             owner_user = await db.users.find_one({"id": p["userId"]}, {"_id": 0, "instagramAccessToken": 1})
@@ -96,14 +100,15 @@ def build_router(*, get_db: Callable, get_current_user: Callable,
         return {
             "profileId": p["id"],
             "identityUnlocked": unlocked,
-            "displayName": p.get("name", "") if unlocked else f"{p.get('niche') or 'Creator'} creator",
+            "orangeUsername": ident.get("username"),
+            "displayName": p.get("name", "") if show_name else (ident.get("username") or f"{p.get('niche') or 'Creator'} creator"),
             "niche": p.get("niche", ""), "niches": p.get("niches", []),
             "location": p.get("location", ""), "language": p.get("language", "English"),
             "bio": p.get("bio", ""),
             "rates": {k: p.get(k, 0) for k in ("reelPrice", "storyPrice", "postPrice", "carouselPrice", "bundlePrice")},
             "barterEnabled": p.get("barterEnabled", True), "paidCollabsEnabled": p.get("paidCollabsEnabled", True),
             "rating": p.get("rating"), "totalCollabs": p.get("totalCollabs", 0),
-            "stats": public_kit(stats, unlocked),
+            "stats": public_kit(stats, show_ig),
         }
 
     return r

@@ -12,6 +12,7 @@ import BonusCard from './BonusCard';
 import BrandInsightCard from './BrandInsightCard';
 import ProtectionNote from './ProtectionNote';
 import RevisionRounds from './RevisionRounds';
+import { RevealPanel } from './dna/Reveal';
 import { STATUS_META, LIFECYCLE, TYPE_LABEL, counterpartName, counterpartInstagram, nextStep } from '../../lib/collaborations';
 import { formatINR } from '../../lib/format';
 import { usageWindow } from '../../lib/dealTerms';
@@ -54,6 +55,7 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
   const [adCode, setAdCode] = useState('');
   const [revising, setRevising] = useState(false);
   const [changes, setChanges] = useState('');
+  const [shareIdentity, setShareIdentity] = useState(true);
 
   useEffect(() => { setLink(''); setShipping(''); setFeedback(''); setRating(5); setReporting(false); setReason(''); setAdCode(''); setRevising(false); setChanges(''); }, [collab?.id]);
 
@@ -85,6 +87,8 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
         <div className="mt-6 space-y-6">
           <Lifecycle status={collab.status} />
 
+          {collab.status !== 'requested' || isCreator ? <RevealPanel collab={collab} role={role} onChanged={() => actions.refresh?.()} /> : null}
+
           {isCreator && !collab.identityUnlocked && collab.status !== 'cancelled' && <BrandInsightCard campaignId={collab.id} />}
 
           {/* Next step */}
@@ -92,9 +96,15 @@ const CollaborationSheet = ({ collab, role, open, onOpenChange, actions, busy })
             <p className="eyebrow mb-1">{step.who === 'you' ? 'Your next step' : 'Next step'}</p>
             <p className="font-medium text-ink">{step.label}</p>
 
+            {step.action === 'respond' && isCreator && collab.senderType === 'business' && (
+              <label className="mt-3 flex items-start gap-2 rounded-md bg-white p-3 text-sm" data-testid="reveal-consent">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-orange-600" checked={shareIdentity} onChange={(e) => setShareIdentity(e.target.checked)} />
+                <span>Share my identity with this brand once their payment is verified<span className="block text-xs text-muted-foreground">Leave this off to decide after they pay. Until then they only see your Orange name.</span></span>
+              </label>
+            )}
             {step.action === 'respond' && (
               <div className="mt-3 flex gap-2">
-                <Button className="flex-1" onClick={() => after(actions.accept(collab))} disabled={!!busy} data-testid="accept-btn">
+                <Button className="flex-1" onClick={() => after(actions.accept(collab, isCreator && collab.senderType === 'business' ? shareIdentity : undefined))} disabled={!!busy} data-testid="accept-btn">
                   {isBusy('accept') ? <Loader2 className="animate-spin" /> : <Check />}Accept
                 </Button>
                 <Button variant="outline" className="flex-1" onClick={() => after(actions.decline(collab))} disabled={!!busy} data-testid="decline-btn"><X />Decline</Button>

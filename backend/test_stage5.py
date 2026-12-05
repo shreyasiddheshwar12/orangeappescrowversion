@@ -40,7 +40,7 @@ def setup_completed(client):
     camp = client.post("/api/campaigns/", headers=auth(bt), json={"receiverId": creator["id"], "receiverType": "creator", "campaignType": "paid", "deliverables": "1 reel", "budget": 3000, "brief": "Cold brew reel"}).json()
     # No tracking before acceptance.
     assert client.get(f"/api/campaigns/{camp['id']}/tracking", headers=auth(bt)).status_code == 400
-    client.patch(f"/api/campaigns/{camp['id']}/respond?action=accept", headers=auth(ct))
+    client.patch(f"/api/campaigns/{camp['id']}/respond?action=accept&revealConsent=true", headers=auth(ct))
     order = client.post(f"/api/payments/campaigns/{camp['id']}/order", headers=auth(bt)).json()
     settled = client.post(f"/api/payments/simulated/{order['orderId']}/settle", headers=auth(bt)).json()
     client.post(f"/api/payments/campaigns/{camp['id']}/verify", headers=auth(bt), json=settled)
@@ -53,7 +53,7 @@ def setup_completed(client):
 def test_tracking_link_qr_offer_and_redemption(client):
     ct, bt, creator, camp = setup_completed(client)
     t = client.get(f"/api/campaigns/{camp['id']}/tracking", headers=auth(bt)).json()
-    assert t["couponCode"].startswith("ASHA-") and t["clicks"] == 0 and t["redemptions"] == 0
+    assert t["couponCode"].startswith("ORANGE-")  # never the creator's real name and t["clicks"] == 0 and t["redemptions"] == 0
     # Same assets for the creator, and stable across calls.
     assert client.get(f"/api/campaigns/{camp['id']}/tracking", headers=auth(ct)).json()["couponCode"] == t["couponCode"]
     assert client.patch(f"/api/campaigns/{camp['id']}/tracking", headers=auth(ct), json={"offer": "x"}).status_code == 403
@@ -88,7 +88,7 @@ def test_trust_score_is_new_until_three_completed(client):
         assert rep.status_code == 201, rep.text
         new = rep.json()
         assert new["status"] == "requested" and new["budget"] == 3000 and new["brief"] == "Cold brew reel"
-        client.patch(f"/api/campaigns/{new['id']}/respond?action=accept", headers=auth(ct))
+        client.patch(f"/api/campaigns/{new['id']}/respond?action=accept&revealConsent=true", headers=auth(ct))
         order = client.post(f"/api/payments/campaigns/{new['id']}/order", headers=auth(bt)).json()
         settled = client.post(f"/api/payments/simulated/{order['orderId']}/settle", headers=auth(bt)).json()
         client.post(f"/api/payments/campaigns/{new['id']}/verify", headers=auth(bt), json=settled)

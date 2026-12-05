@@ -48,8 +48,9 @@ export default function useCollaborations() {
   }, [refresh]);
 
   const actions = useMemo(() => ({
+    refresh: () => refresh(),
     create: (payload) => run('create', () => campaignAPI.create(payload), 'Request sent'),
-    accept: (c) => run(`accept:${c.id}`, () => campaignAPI.respond(c.id, 'accept'), 'Request accepted'),
+    accept: (c, revealConsent) => run(`accept:${c.id}`, () => campaignAPI.respond(c.id, 'accept', revealConsent), 'Request accepted'),
     decline: (c) => run(`decline:${c.id}`, () => campaignAPI.respond(c.id, 'reject'), 'Request declined'),
     pay: (c) => run(`pay:${c.id}`, () => campaignAPI.pay(c.id), (res) => res?.data?.message || 'Payment confirmed'),
     ship: (c, details) => run(`ship:${c.id}`, () => campaignAPI.addShipping(c.id, details), 'Shipping details added'),

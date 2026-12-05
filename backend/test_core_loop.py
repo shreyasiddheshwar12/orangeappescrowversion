@@ -118,7 +118,7 @@ def test_full_paid_collaboration_loop(client, monkeypatch):
     }).json()
     assert camp["status"] == "requested" and camp["creatorPayout"] == 4500
 
-    assert client.patch(f"/api/campaigns/{camp['id']}/respond?action=accept", headers=auth(creator_token)).json()["status"] == "accepted"
+    assert client.patch(f"/api/campaigns/{camp['id']}/respond?action=accept&revealConsent=true", headers=auth(creator_token)).json()["status"] == "accepted"
 
     # Stub Razorpay network calls.
     def fake_razorpay(method, path, **kwargs):
@@ -163,7 +163,7 @@ def test_legacy_pay_route_uses_payment_order_flow(client, monkeypatch):
         "receiverId": creator["id"], "receiverType": "creator", "campaignType": "barter_product",
         "deliverables": "1 story", "productValue": 1000,
     }).json()
-    client.patch(f"/api/campaigns/{camp['id']}/respond?action=accept", headers=auth(creator_token))
+    client.patch(f"/api/campaigns/{camp['id']}/respond?action=accept&revealConsent=true", headers=auth(creator_token))
     seen = {}
 
     def fake_razorpay(method, path, **kwargs):
@@ -184,7 +184,7 @@ def test_simulated_provider_runs_full_lifecycle_without_keys(client):
     camp = client.post("/api/campaigns/", headers=auth(brand_token), json={
         "receiverId": creator["id"], "receiverType": "creator", "campaignType": "paid", "deliverables": "1 reel", "budget": 3000,
     }).json()
-    client.patch(f"/api/campaigns/{camp['id']}/respond?action=accept", headers=auth(creator_token))
+    client.patch(f"/api/campaigns/{camp['id']}/respond?action=accept&revealConsent=true", headers=auth(creator_token))
     order = client.post(f"/api/payments/campaigns/{camp['id']}/order", headers=auth(brand_token)).json()
     assert order["checkout"] == "simulated" and order["amount"] == 300000
 

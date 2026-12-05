@@ -93,7 +93,9 @@ def test_growth_run_rules_engine_end_to_end(client):
     shortlist = run["outputs"]["creator_matching"]["creators"]
     names = [c["name"] for c in shortlist]
     assert "Ira Kulkarni" not in names  # wrong niche is never recommended
-    assert shortlist[0]["name"] == "Sneha Joshi" and shortlist[0]["instagramUsername"] == "@sneha_joshi"
+    # Brands see Orange names only: no real names or Instagram handles before a paid, consented reveal.
+    assert "Sneha Joshi" not in names and all("instagramUsername" not in c for c in shortlist)
+    assert shortlist[0]["identityProtected"] and shortlist[0]["niche"] == "Food"
     assert all(b["reason"] for b in shortlist[0]["breakdown"])
 
     # Only businesses can use the assistant.

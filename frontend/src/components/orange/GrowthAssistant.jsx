@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, ChevronUp, Loader2, Sparkles, X, AlertCircle } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronUp, Loader2, Sparkles, X, AlertCircle, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -68,7 +68,7 @@ const MatchCard = ({ c, selected, onToggle }) => {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate font-semibold">{c.name}</p>
-              <p className="truncate text-sm text-muted-foreground">{c.instagramUsername || 'Handle not set'} · {c.location || 'Location not set'}</p>
+              <p className="flex items-center gap-1 truncate text-sm text-muted-foreground"><Lock className="h-3 w-3 shrink-0 text-plum-700" />Identity protected · {c.location || 'Location not set'}</p>
             </div>
             <div className="text-right">
               <p className="num font-display text-2xl leading-none text-orange-700">{c.score}%</p>
