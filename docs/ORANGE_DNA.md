@@ -70,7 +70,7 @@ ANONYMOUS ──accept──▶ PAYMENT_PENDING ──payment verified + consent
 
 - Each change is a conditional update on the current state, so a repeated request or a duplicate webhook can't apply it twice or skip a state. Invalid moves return 409.
 - `campaigns.identityUnlocked` is now only ever set by this module and mirrors `UNLOCKED`, so all existing code keeps working.
-- The reveal covers that brand and that creator only. Other brands still see the creator anonymously.
+- The reveal covers that brand and that collaboration only. It is shown inside the collaboration (`GET /api/reveal/campaigns/{id}/identity`). The creator's profile page and media kit stay anonymous to every brand, even after a reveal, and to admins too. Only the creator sees their own profile with their name.
 - The creator chooses what a reveal shares: real name, Instagram, photo (`PUT /api/dna/visibility`).
 
 ### Payment conditions
@@ -125,7 +125,10 @@ New fields:
 - `campaigns`: `revealState`, `revealConsent`, `revealConsentAt`, `revealedAt`, `revealRefundId`, `revealRefundAmount`, `creatorOrangeName`
 - `users`, `creator_profiles`, `brand_profiles`: `orangeUsername` (a display copy)
 
-Indexes are created on startup. Nothing is deleted or rewritten. Collaborations created before this change have no
+Indexes are created on startup. Nothing is deleted or rewritten. On startup, `migrate_legacy` gives every older collaboration a `revealState`. Before Orange DNA, payment alone
+unlocked identity and the creator was never asked. Those collaborations are locked again: the old value is kept in
+`legacyIdentityUnlocked`, and paid ones move to `CREATOR_CONSENT_PENDING`, so the creator decides. There's no refund
+for finished work. The migration is safe to run more than once. Collaborations created before this change have no
 `revealState`. Their state is worked out when read: already unlocked stays `UNLOCKED`, paid but not unlocked becomes
 `CREATOR_CONSENT_PENDING`, and so on. Existing creators without an Orange name still appear as "Food creator" and get a
 "Create my Orange DNA" card on their dashboard.

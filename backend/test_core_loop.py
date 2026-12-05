@@ -137,8 +137,11 @@ def test_full_paid_collaboration_loop(client, monkeypatch):
     }).json()
     assert verified["status"] == "paid" and verified["identityUnlocked"] is True
 
-    unlocked = client.get(f"/api/marketplace/creators/{creator['id']}", headers=auth(brand_token)).json()
-    assert unlocked["name"] == "Asha Kulkarni" and unlocked["instagramUsername"] == "asha.eats"
+    # The profile page stays anonymous; the identity is shared inside this collaboration only.
+    public = client.get(f"/api/marketplace/creators/{creator['id']}", headers=auth(brand_token)).json()
+    assert public["name"] != "Asha Kulkarni" and public["instagramUsername"] is None
+    revealed = client.get(f"/api/reveal/campaigns/{camp['id']}/identity", headers=auth(brand_token)).json()["identity"]
+    assert revealed["realName"] == "Asha Kulkarni" and revealed["instagramUsername"] == "asha.eats"
 
     msg = client.post(f"/api/messages/{camp['id']}", headers=auth(brand_token), json={"content": "Shoot on Saturday?"})
     assert msg.status_code == 201 and msg.json()["blocked"] is False
