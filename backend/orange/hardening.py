@@ -102,7 +102,8 @@ login_limit = RateLimit("login", 10, 60)
 signup_limit = RateLimit("signup", 5, 60)
 redeem_limit = RateLimit("redeem", 30, 60)
 growth_limit = RateLimit("growth", 10, 3600)
-ALL_LIMITS = (login_limit, signup_limit, redeem_limit, growth_limit)
+genie_limit = RateLimit("genie", 40, 3600)
+ALL_LIMITS = (login_limit, signup_limit, redeem_limit, growth_limit, genie_limit)
 
 
 def explain_db_error(exc: Exception) -> str:

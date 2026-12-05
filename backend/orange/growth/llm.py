@@ -67,3 +67,33 @@ async def structured(system: str, prompt: str, schema: Type[T], *, effort: str =
     if response.stop_reason == "max_tokens" or response.parsed_output is None:
         raise LLMError("The AI response was incomplete.")
     return response.parsed_output
+
+
+async def chat(system: str, messages: list[dict], *, effort: str = "low", max_tokens: int = 4000) -> str:
+    """A plain-text chat reply for the Ask Orange genie. Raises LLMError on any failure."""
+    if not configured():
+        raise LLMError("AI is not configured on this server.")
+    import anthropic
+
+    try:
+        response = await _get_client().beta.messages.create(
+            model=model_name(),
+            max_tokens=max_tokens,
+            system=system,
+            messages=messages,
+            output_config={"effort": effort},
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+    except anthropic.RateLimitError as exc:
+        raise LLMError("The AI service is busy. Try again in a minute.") from exc
+    except anthropic.APIStatusError as exc:
+        raise LLMError(f"The AI service returned an error ({exc.status_code}).") from exc
+    except anthropic.APIConnectionError as exc:
+        raise LLMError("Couldn't reach the AI service.") from exc
+    if response.stop_reason == "refusal":
+        raise LLMError("The AI declined this request.")
+    text = "".join(b.text for b in response.content if getattr(b, "type", None) == "text").strip()
+    if not text:
+        raise LLMError("The AI response was empty.")
+    return text
