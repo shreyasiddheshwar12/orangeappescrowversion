@@ -35,7 +35,7 @@ Do the steps in order. It takes about an hour, most of it waiting for accounts.
    - `FRONTEND_URL` and `CORS_ORIGINS`: leave as `https://placeholder.example` for now; you update them after step 4.
    - `BACKEND_PUBLIC_URL`: leave as `https://placeholder.example` for now.
    - Razorpay and Instagram: leave empty for now (see steps 5 and 6).
-   - `ANTHROPIC_API_KEY`: optional. Without it the Growth Assistant plans with rules.
+   - `ANTHROPIC_API_KEY`: optional. Without it the Growth Assistant plans with rules and the Ask Orange genie answers from written rules.
 4. Click **Apply**. When it's live, copy the service address (`https://orange-api-xxxx.onrender.com`).
 5. In the service's **Environment** tab, set `BACKEND_PUBLIC_URL` to that address and `INSTAGRAM_REDIRECT_URI` to `<that address>/api/auth/instagram/callback`.
 6. Open `<that address>/api/health`. It should say `{"status":"ok"}`. If it doesn't, it says in plain words what's wrong with the database and how to fix it.

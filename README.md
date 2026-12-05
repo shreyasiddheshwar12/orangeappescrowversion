@@ -53,6 +53,16 @@ Routes live under `/api/growth`: `GET /status`, `POST /runs`, `GET /runs`, `GET 
 
 **Chat:** messages that contain contact details are no longer replaced. They are delivered with `flagged: true`, and the app reminds both sides that payments outside Orange aren't protected. Attempts are still logged in `bypass_attempts`.
 
+## Ask Orange genie
+
+A small "Ask me anything" genie sits in the bottom-right corner of every page (hidden on offer pages, chat, onboarding and the Instagram callback). It answers any question about Orange from:
+
+- **The app's rules**: fees, deal types, revision rounds, pay per redemption, usage rights, ASCI, 194R, TrustScore, refunds, privacy and how each dashboard works. `backend/orange/genie.py` builds them from the same constants the code uses, so the genie stays in step with the app.
+- **The signed-in person's own data**: their profile and their collaborations, with status, amounts and the next step.
+- **An anonymous marketplace overview**: creator counts by city and niche and typical prices, as Find creators shows.
+
+It is never given another person's name, handle, contact details or earnings; the other side of a collaboration is just "the business" or "the creator". With `ANTHROPIC_API_KEY` set it answers with the Claude API; without it, or if the AI call fails, it answers from written rules. Route: `POST /api/genie/ask` (signed in or out, 40 questions an hour per IP).
+
 ## Payment providers
 
 Payment execution sits behind `backend/orange/payments/` (`PaymentProvider`). Two providers exist:

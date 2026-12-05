@@ -229,3 +229,7 @@ export const complianceAPI = {
 };
 export const requestsAPI = { respond: (id, action) => campaignAPI.respond(id, action) };
 export default api;
+export const genieAPI = {
+  // Works signed in or out. `messages` = [{ role: 'user' | 'assistant', content }].
+  ask: (messages, page) => api.post('/genie/ask', { messages, page }),
+};

@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from './lib/auth';
 import { LogoMark } from './components/orange/Logo';
+import Genie from './components/orange/Genie';
 
 // Pages
 import Landing from './pages/Landing';
@@ -161,6 +162,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <AppRoutes />
+        <Genie />
         <Toaster 
           position="top-center" 
           toastOptions={{
