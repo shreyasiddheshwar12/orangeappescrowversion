@@ -391,6 +391,10 @@ async def creators(niche:Optional[str]=None,language:Optional[str]=None,contentT
 async def identity_unlocked_between(viewer:dict,profile_user_id:str)->bool:
     if viewer.get('isAdmin') or viewer['id']==profile_user_id: return True
     return bool(await db.campaigns.find_one({'identityUnlocked':True,'$or':[{'senderUserId':viewer['id'],'receiverUserId':profile_user_id},{'senderUserId':profile_user_id,'receiverUserId':viewer['id']}]},{'_id':0,'id':1}))
+async def creator_identity_visible(viewer:dict,profile_user_id:str)->bool:
+    # Profile pages and media kits are always anonymous to brands, even after a reveal: a revealed identity is
+    # shared only inside the collaboration it was approved for (GET /api/reveal/campaigns/{id}/identity).
+    return viewer['id']==profile_user_id
 async def public_ratings(user_id:str)->list:
     rs=await db.ratings.find({'targetId':user_id},{'_id':0}).sort('createdAt',-1).to_list(20)
     return [{'rating':r['rating'],'feedback':r.get('feedback',''),'raterType':r.get('raterType'),'createdAt':r.get('createdAt')} for r in rs]
@@ -400,7 +404,7 @@ async def creator_public_profile(profile_id:str,current_user=Depends(get_current
     if not x or (x.get('isBlacklisted') and not current_user.get('isAdmin')): raise HTTPException(status_code=404,detail='Creator not found')
     owner=x['userId']==current_user['id']
     if not owner and not current_user.get('isAdmin') and (x.get('isVisible') is False or not x.get('instagramVerified')): raise HTTPException(status_code=404,detail='Creator not found')
-    unlocked=await identity_unlocked_between(current_user,x['userId'])
+    unlocked=await creator_identity_visible(current_user,x['userId'])
     ident=await orange_identity.get(db,x['userId']) or {}; vis=ident.get('visibility') or orange_identity.DEFAULT_VISIBILITY
     anon=ident.get('username') or f"{x.get('niche') or 'Creator'} creator"
     return PublicCreatorProfile(id=x['id'],name=x.get('name','') if unlocked and vis.get('showRealName') else anon,orangeUsername=ident.get('username'),interests=ident.get('interests',[]),personality=ident.get('personality',[]),identityUnlocked=unlocked,isOwner=owner,bio=x.get('bio',''),location=x.get('location',''),niche=x.get('niche',''),niches=x.get('niches',[]),language=x.get('language','English'),contentType=x.get('contentType',''),reelPrice=x.get('reelPrice',0),storyPrice=x.get('storyPrice',0),postPrice=x.get('postPrice',0),bundlePrice=x.get('bundlePrice',0),carouselPrice=x.get('carouselPrice',0),ugcPrice=x.get('ugcPrice') or 0,paidCollabsEnabled=x.get('paidCollabsEnabled',True),barterEnabled=x.get('barterEnabled',True),instagramVerified=bool(x.get('instagramVerified')),instagramUsername=x.get('instagramUsername') if unlocked and vis.get('showInstagram') else None,profilePhotoUrl=x.get('profilePhotoUrl') if unlocked and vis.get('showProfilePhoto') else None,followersCount=x.get('followersCount') or None,engagementRate=measured_engagement(x),engagementMeasured=measured_engagement(x) is not None,mediaGallery=x.get('mediaGallery',[]),rating=x.get('rating'),totalCollabs=x.get('totalCollabs',0),ratings=await public_ratings(x['userId']))
@@ -711,7 +715,7 @@ compliance_router=build_compliance_router(get_db=lambda: db,get_current_user=get
 revisions_router=build_revisions_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,active_provider=lambda: active_provider(),commission_percent=PLATFORM_COMMISSION_PERCENT)
 brand_insight_router=build_brand_insight_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,creator_user_id=creator_user_id)
 dna_router=build_dna_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,creator_user_id=creator_user_id,refund=lambda mode,pid,amount,c: refund_declined_reveal(mode,pid,amount,c))
-instagram_router=build_instagram_router(get_db=lambda: db,get_current_user=get_current_user,identity_unlocked_between=identity_unlocked_between)
+instagram_router=build_instagram_router(get_db=lambda: db,get_current_user=get_current_user,identity_unlocked_between=creator_identity_visible)
 api_router.include_router(dna_router); api_router.include_router(compliance_router); api_router.include_router(revisions_router); api_router.include_router(brand_insight_router); api_router.include_router(instagram_router); api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(genie_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
 app.include_router(api_router)
 app.add_api_route('/api/health',hardening.health_route(lambda: db),methods=['GET'])
@@ -727,6 +731,8 @@ async def startup():
         await db.messages.create_index([('campaignId',1),('createdAt',1)]); await db.ratings.create_index('targetId'); await db.payments.create_index('razorpayOrderId')
         await db.agent_runs.create_index([('brandUserId',1),('createdAt',-1)]); await db.agent_steps.create_index([('runId',1),('order',1)]); await db.campaigns.create_index('growthCampaignId',sparse=True)
         await orange_identity.ensure_indexes(db)
+        moved=await orange_reveal.migrate_legacy(db)
+        if moved: logger.info('Orange DNA: gave %s older collaborations a reveal state',moved)
         await db.tracking_links.create_index('slug',unique=True); await db.tracking_links.create_index('couponCode',unique=True); await db.tracking_links.create_index('campaignId'); await db.attribution_events.create_index([('trackingId',1),('type',1)]); await db.saved_creators.create_index([('brandUserId',1),('creatorProfileId',1)],unique=True); await db.ledger_entries.create_index('campaignId')
     except Exception as exc: logger.warning('DATABASE PROBLEM: %s',hardening.explain_db_error(exc))
     logger.info('Orange API started')

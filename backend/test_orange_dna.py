@@ -229,7 +229,9 @@ def test_reveal_needs_verified_payment_and_consent(client):
     assert paid["identityUnlocked"] is True and paid["revealState"] == "UNLOCKED"
     ident = client.get(f"/api/reveal/campaigns/{cid}/identity", headers=auth(bt)).json()["identity"]
     assert ident["realName"] == REAL_NAME and ident["instagramUsername"] == IG and ident["orangeUsername"] == "Zestella"
-    assert client.get(f"/api/marketplace/creators/{p['id']}", headers=auth(bt)).json()["name"] == REAL_NAME
+    # Even after the reveal, the public profile and media kit stay anonymous.
+    assert_no_identity(client.get(f"/api/marketplace/creators/{p['id']}", headers=auth(bt)).text)
+    assert_no_identity(client.get(f"/api/marketplace/creators/{p['id']}/media-kit", headers=auth(bt)).text)
 
     # Audit log records the unlock and the view; the creator sees who accessed their identity.
     events = db_call(client, server.db.identity_reveal_audit.find({"campaignId": cid}, {"_id": 0}).to_list, None)
@@ -333,7 +335,9 @@ def test_state_machine_rejects_invalid_transitions():
     assert not reveal.can_transition("REFUNDED", "UNLOCKED")
     for s in reveal.FINAL:
         assert reveal.TRANSITIONS[s] == set()
-    assert reveal.derive_state({"identityUnlocked": True}) == "UNLOCKED"  # older collaborations keep their state
+    # Older collaborations were unlocked by payment alone; without recorded consent they are not a reveal.
+    assert reveal.derive_state({"identityUnlocked": True, "paymentStatus": "paid", "status": "completed"}) == "CREATOR_CONSENT_PENDING"
+    assert reveal.derive_state({"identityUnlocked": True, "revealConsent": "granted"}) == "UNLOCKED"
     assert reveal.derive_state({"status": "accepted"}) == "PAYMENT_PENDING"
 
 
@@ -415,3 +419,43 @@ def test_sensitive_endpoints_are_rate_limited(client):
     ct, _ = creator(client, orange=None)
     codes = [client.get("/api/dna/availability?username=Zestora", headers=auth(ct)).status_code for _ in range(65)]
     assert codes[0] == 200 and codes[-1] == 429
+
+
+def test_profile_stays_anonymous_for_admins_and_after_an_older_paid_collaboration(client):
+    """The bug Shreya saw: a creator who had a paid collaboration before Orange DNA showed their real
+    name and Instagram on the profile page to that brand, before any new payment."""
+    ct, p = creator(client)
+    bt = brand(client)
+    brand_uid = db_call(client, server.db.users.find_one, {"email": "cafe@x.com"})["id"]
+    # An old collaboration from before Orange DNA: paid, completed, unlocked, no consent recorded.
+    db_call(client, server.db.campaigns.insert_one, {"id": "old1", "senderUserId": brand_uid, "senderType": "business", "receiverUserId": p["userId"],
+            "receiverType": "creator", "senderName": "Third Wave Corner", "receiverName": REAL_NAME, "status": "completed", "paymentStatus": "paid",
+            "identityUnlocked": True, "campaignType": "paid", "createdAt": "2026-11-01T00:00:00+00:00"})
+    assert_no_identity(client.get(f"/api/marketplace/creators/{p['id']}", headers=auth(bt)).text)
+    assert_no_identity(client.get(f"/api/marketplace/creators/{p['id']}/media-kit", headers=auth(bt)).text)
+    db_call(client, server.db.users.update_one, {"id": brand_uid}, {"$set": {"isAdmin": True}})
+    assert_no_identity(client.get(f"/api/marketplace/creators/{p['id']}", headers=auth(bt)).text)
+    # The owner still sees everything.
+    assert client.get(f"/api/marketplace/creators/{p['id']}", headers=auth(ct)).json()["name"] == REAL_NAME
+
+
+def test_startup_migration_relocks_collaborations_unlocked_without_consent(client):
+    ct, p = creator(client)
+    bt = brand(client)
+    paid, req = request(client, bt, p)["id"], request(client, bt, p)["id"]
+    # Make them look like collaborations from before Orange DNA.
+    legacy = {"$unset": {"revealState": "", "revealConsent": ""}}
+    db_call(client, server.db.campaigns.update_one, {"id": paid}, {**legacy, "$set": {"status": "completed", "paymentStatus": "paid", "identityUnlocked": True}})
+    db_call(client, server.db.campaigns.update_one, {"id": req}, legacy)
+    assert db_call(client, reveal.migrate_legacy, server.db) == 2
+    assert db_call(client, reveal.migrate_legacy, server.db) == 0  # safe to run again
+    old = db_call(client, server.db.campaigns.find_one, {"id": paid})
+    assert old["revealState"] == "CREATOR_CONSENT_PENDING" and old["identityUnlocked"] is False and old["legacyIdentityUnlocked"] is True
+    assert db_call(client, server.db.campaigns.find_one, {"id": req})["revealState"] == "ANONYMOUS"
+    # The brand no longer sees the real name on that collaboration until the creator agrees.
+    assert_no_identity(client.get(f"/api/campaigns/{paid}", headers=auth(bt)).text)
+    assert client.get(f"/api/reveal/campaigns/{paid}/identity", headers=auth(bt)).status_code == 403
+    # The creator can approve it; finished work is never refunded.
+    ok = client.post(f"/api/reveal/campaigns/{paid}/decision", headers=auth(ct), json={"decision": "approve"}).json()
+    assert ok["state"] == "UNLOCKED"
+    assert client.get(f"/api/reveal/campaigns/{paid}/identity", headers=auth(bt)).json()["identity"]["realName"] == REAL_NAME

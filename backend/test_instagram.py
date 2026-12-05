@@ -94,7 +94,7 @@ def test_creator_refreshes_stats_and_profile_gets_real_engagement(client):
     assert client.post("/api/creator/instagram/refresh", headers=auth(ct)).json()["note"]
 
 
-def test_brand_sees_media_kit_without_identity_until_unlocked(client):
+def test_media_kit_stays_anonymous_to_brands_even_after_a_reveal(client):
     ct, creator = connected_creator(client)
     client.post("/api/creator/instagram/refresh", headers=auth(ct))
     bt = signup(client, "cafe@x.com", "business")
@@ -108,7 +108,10 @@ def test_brand_sees_media_kit_without_identity_until_unlocked(client):
     client.portal.call(server.db.campaigns.insert_one, {"id": "c1", "identityUnlocked": True,
                        "senderUserId": uid("cafe@x.com"), "receiverUserId": uid("asha@x.com")})
     kit = client.get(f"/api/marketplace/creators/{creator['id']}/media-kit", headers=auth(bt)).json()
-    assert kit["identityUnlocked"] is True and kit["stats"]["username"] == "asha.eats" and len(kit["stats"]["topPosts"]) == 3
+    assert kit["identityUnlocked"] is False and kit["stats"]["username"] is None and kit["stats"]["topPosts"] == []
+    # The creator still sees their own kit in full.
+    own = client.get(f"/api/marketplace/creators/{creator['id']}/media-kit", headers=auth(ct)).json()
+    assert own["stats"]["username"] == "asha.eats" and len(own["stats"]["topPosts"]) == 3
 
 
 def test_hidden_creator_has_no_media_kit(client):

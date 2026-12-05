@@ -65,7 +65,9 @@ def derive_state(c: dict) -> str:
     """State for collaborations created before Orange DNA, which have no revealState yet."""
     if c.get("revealState") in STATES:
         return c["revealState"]
-    if c.get("identityUnlocked"):
+    # Before Orange DNA, payment alone unlocked identity and nobody asked the creator. Only a recorded
+    # consent counts as a reveal; otherwise a paid collaboration waits for the creator's answer.
+    if c.get("identityUnlocked") and c.get("revealConsent") == "granted":
         return UNLOCKED
     if c.get("status") == "requested":
         return ANONYMOUS
@@ -215,6 +217,24 @@ async def mark_refunded(db, refund_id: str) -> dict | None:
     if updated:
         await db.payments.update_many({"campaignId": c["id"], "refundId": refund_id}, {"$set": {"status": "refunded", "updatedAt": _now()}})
     return updated or await db.campaigns.find_one({"id": c["id"]}, {"_id": 0})
+
+
+async def migrate_legacy(db) -> int:
+    """Give every collaboration created before Orange DNA an explicit reveal state. Collaborations that
+    were unlocked without the creator's consent are locked again (the old value is kept in
+    `legacyIdentityUnlocked`) and, when paid, wait for the creator's answer. Safe to run on every start."""
+    moved = 0
+    for c in await db.campaigns.find({"revealState": {"$exists": False}}, {"_id": 0}).to_list(None):
+        state = derive_state(c)
+        update = {"revealState": state, "identityUnlocked": state == UNLOCKED}
+        if c.get("identityUnlocked") and state != UNLOCKED:
+            update["legacyIdentityUnlocked"] = True
+        res = await db.campaigns.update_one({"id": c["id"], "revealState": {"$exists": False}}, {"$set": update})
+        if res.modified_count:
+            moved += 1
+            if update.get("legacyIdentityUnlocked"):
+                await audit(db, c, "legacy_unlock_revoked", actor=None, src=UNLOCKED, dst=state)
+    return moved
 
 
 def view(c: dict, viewer_is_creator: bool) -> dict:
