@@ -107,7 +107,7 @@ async def performance_analyst(db, brand_user_id: str) -> dict:
     by_campaign = {r["campaignId"]: r["rating"] for r in given}
     past = []
     for c in completed:
-        creator_name = c["receiverName"] if c.get("receiverType") == "creator" else c.get("senderName")
+        creator_name = (c["receiverName"] if c.get("receiverType") == "creator" else c.get("senderName")) if c.get("identityUnlocked") else (c.get("creatorOrangeName") or "Creator")
         creator_id = c["receiverId"] if c.get("receiverType") == "creator" else c.get("senderId")
         past.append({"campaignId": c["id"], "creatorId": creator_id, "creatorName": creator_name, "type": c.get("campaignType"), "budget": c.get("budget") or c.get("productValue") or 0, "yourRating": by_campaign.get(c["id"])})
     metrics = {"total": len(campaigns), "completed": len(completed), "active": len(active), "cancelled": len(cancelled), "spent": spent, "pastCreators": past}

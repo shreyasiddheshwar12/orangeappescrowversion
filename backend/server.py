@@ -32,6 +32,8 @@ from orange.routes_brand_insight import build_router as build_brand_insight_rout
 from orange import revisions
 from orange.revisions import build_router as build_revisions_router
 from orange import deal_terms
+from orange.dna import identity as orange_identity, reveal as orange_reveal
+from orange.dna.router import build_router as build_dna_router
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -97,17 +99,17 @@ class BrandProfileCreate(BaseModel):
 class BrandProfileFull(BaseModel):
     id:str; userId:str; brandName:str; industry:str; bio:str; location:str; deliverables:str; budgetRange:str; barterEnabled:bool; paidCollabsEnabled:bool; brandRequirements:str; instagramVerified:bool; instagramUsername:Optional[str]=None; profilePhotoUrl:str; preferredNiches:List[str]=[]; pastCollaborations:List[PastCollaboration]=[]; rating:Optional[float]=None; targetAudience:str=''; objectives:List[str]=[]; monthlyBudget:Optional[float]=None; brandVoice:List[str]=[]; products:str=''; websiteUrl:str=''
 class CreatorDiscovery(BaseModel):
-    id:str; niche:str; language:str; contentType:str; niches:List[str]; reelPrice:float; storyPrice:float; postPrice:float; ugcPrice:float=0; engagementRate:Optional[float]=None; engagementMeasured:bool=False; followersCount:Optional[int]=None; rating:Optional[float]=None; totalCollabs:int=0; paidCollabsEnabled:bool; barterEnabled:bool; location:str
+    id:str; orangeUsername:Optional[str]=None; identityProtected:bool=True; niche:str; language:str; contentType:str; niches:List[str]; reelPrice:float; storyPrice:float; postPrice:float; ugcPrice:float=0; engagementRate:Optional[float]=None; engagementMeasured:bool=False; followersCount:Optional[int]=None; rating:Optional[float]=None; totalCollabs:int=0; paidCollabsEnabled:bool; barterEnabled:bool; location:str
 class BrandDiscovery(BaseModel):
     id:str; industry:str; location:str; deliverables:str; budgetRange:str; barterEnabled:bool; paidCollabsEnabled:bool; brandRequirements:str; preferredNiches:List[str]=[]; rating:Optional[float]=None
 class PublicCreatorProfile(BaseModel):
-    id:str; name:str; identityUnlocked:bool; isOwner:bool=False; bio:str=''; location:str=''; niche:str=''; niches:List[str]=[]; language:str='English'; contentType:str=''; reelPrice:float=0; storyPrice:float=0; postPrice:float=0; bundlePrice:float=0; carouselPrice:float=0; ugcPrice:float=0; paidCollabsEnabled:bool=True; barterEnabled:bool=True; instagramVerified:bool=False; instagramUsername:Optional[str]=None; profilePhotoUrl:Optional[str]=None; followersCount:Optional[int]=None; engagementRate:Optional[float]=None; engagementMeasured:bool=False; mediaGallery:List[MediaItem]=[]; rating:Optional[float]=None; totalCollabs:int=0; ratings:List[dict]=[]
+    id:str; name:str; identityUnlocked:bool; orangeUsername:Optional[str]=None; interests:List[str]=[]; personality:List[str]=[]; isOwner:bool=False; bio:str=''; location:str=''; niche:str=''; niches:List[str]=[]; language:str='English'; contentType:str=''; reelPrice:float=0; storyPrice:float=0; postPrice:float=0; bundlePrice:float=0; carouselPrice:float=0; ugcPrice:float=0; paidCollabsEnabled:bool=True; barterEnabled:bool=True; instagramVerified:bool=False; instagramUsername:Optional[str]=None; profilePhotoUrl:Optional[str]=None; followersCount:Optional[int]=None; engagementRate:Optional[float]=None; engagementMeasured:bool=False; mediaGallery:List[MediaItem]=[]; rating:Optional[float]=None; totalCollabs:int=0; ratings:List[dict]=[]
 class PublicBrandProfile(BaseModel):
     id:str; brandName:str; identityUnlocked:bool; isOwner:bool=False; industry:str=''; bio:str=''; location:str=''; deliverables:str=''; budgetRange:str=''; barterEnabled:bool=True; paidCollabsEnabled:bool=True; brandRequirements:str=''; preferredNiches:List[str]=[]; pastCollaborations:List[PastCollaboration]=[]; instagramVerified:bool=False; instagramUsername:Optional[str]=None; profilePhotoUrl:Optional[str]=None; rating:Optional[float]=None; completedCollabs:int=0; ratings:List[dict]=[]
 class CampaignCreate(BaseModel):
     receiverId:str; receiverType:Literal['creator','brand']; campaignType:Literal['paid','barter_product','barter_service']; deliverables:str; budget:Optional[float]=0; productValue:Optional[float]=0; timeline:Optional[str]=''; brief:Optional[str]=''; barterDetails:Optional[str]=''; deliverableFormat:Literal['post','ugc_only']='post'; usageRights:Literal['organic','repost','paid_ads_30','paid_ads_90']='organic'; partnershipAd:bool=False; perRedemption:float=0; redemptionCap:int=0
 class CampaignResponse(BaseModel):
-    id:str; senderId:str; senderType:str; senderName:str; receiverId:str; receiverType:str; receiverName:str; campaignType:str; deliverables:str; budget:float; productValue:float; barterFee:float; timeline:str; brief:str; barterDetails:str; status:str; paymentStatus:str; escrowAmount:float; platformCommission:float; creatorPayout:float; identityUnlocked:bool; chatEnabled:bool; contentLink:Optional[str]=None; linkVerified:bool=False; shippingDetails:Optional[str]=None; productReceived:bool=False; senderInstagram:Optional[str]=None; receiverInstagram:Optional[str]=None; createdAt:str; updatedAt:str; expiresAt:Optional[str]=None; payoutStatus:Optional[str]=None; ratedByMe:bool=False; growthCampaignId:Optional[str]=None; deliverableFormat:str='post'; usageRights:str='organic'; usageRightsLabel:str=''; usageRightsDays:Optional[int]=None; usageRightsFee:float=0; usageRightsEndsAt:Optional[str]=None; partnershipAd:bool=False; adCode:Optional[str]=None; adCodeAddedAt:Optional[str]=None; asci:dict={}; perRedemption:float=0; redemptionCap:int=0; bonusPool:float=0; bonusStatus:Optional[str]=None; bonusWindowEndsAt:Optional[str]=None; bonusRedemptions:Optional[int]=None; bonusCreatorAmount:Optional[float]=None; bonusRefund:Optional[float]=None; bonusPayoutStatus:Optional[str]=None; revisions:list=[]; revisionPolicy:dict={}
+    id:str; senderId:str; senderType:str; senderName:str; receiverId:str; receiverType:str; receiverName:str; campaignType:str; deliverables:str; budget:float; productValue:float; barterFee:float; timeline:str; brief:str; barterDetails:str; status:str; paymentStatus:str; escrowAmount:float; platformCommission:float; creatorPayout:float; identityUnlocked:bool; chatEnabled:bool; contentLink:Optional[str]=None; linkVerified:bool=False; shippingDetails:Optional[str]=None; productReceived:bool=False; senderInstagram:Optional[str]=None; receiverInstagram:Optional[str]=None; createdAt:str; updatedAt:str; expiresAt:Optional[str]=None; payoutStatus:Optional[str]=None; ratedByMe:bool=False; growthCampaignId:Optional[str]=None; deliverableFormat:str='post'; usageRights:str='organic'; usageRightsLabel:str=''; usageRightsDays:Optional[int]=None; usageRightsFee:float=0; usageRightsEndsAt:Optional[str]=None; partnershipAd:bool=False; adCode:Optional[str]=None; adCodeAddedAt:Optional[str]=None; asci:dict={}; perRedemption:float=0; redemptionCap:int=0; bonusPool:float=0; bonusStatus:Optional[str]=None; bonusWindowEndsAt:Optional[str]=None; bonusRedemptions:Optional[int]=None; bonusCreatorAmount:Optional[float]=None; bonusRefund:Optional[float]=None; bonusPayoutStatus:Optional[str]=None; revisions:list=[]; revisionPolicy:dict={}; revealState:str='ANONYMOUS'; revealConsent:Optional[str]=None; creatorOrangeName:Optional[str]=None
 class Attachment(BaseModel): url:str; type:Literal['image','video','file']='file'; name:Optional[str]=None; size:Optional[int]=None
 class MessageCreate(BaseModel): content:str=''; attachments:Optional[List[Attachment]]=None
 class MessageResponse(BaseModel): id:str; campaignId:str; senderId:str; senderType:str; content:str; blocked:bool=False; flagged:bool=False; attachments:List[Attachment]=[]; createdAt:str
@@ -138,8 +140,11 @@ def mask_campaign_identity(c,current_user_id):
     x={**c,**deal_terms.deal_fields(c)}; x['revisionPolicy']=revisions.policy(c); x['ratedByMe']=current_user_id in (c.get('ratedBy') or [])
     if not x.get('identityUnlocked',False):
         if x.get('senderUserId')!=current_user_id: x['senderName']='Brand' if x.get('senderType')=='business' else 'Creator'
-        if x.get('receiverUserId')!=current_user_id: x['receiverName']='Creator' if x.get('receiverType')=='creator' else 'Brand'
-        x['senderInstagram']=None; x['receiverInstagram']=None
+        if x.get('receiverUserId')!=current_user_id: x['receiverName']=(x.get('creatorOrangeName') or 'Creator') if x.get('receiverType')=='creator' else 'Brand'
+        if x.get('senderUserId')!=current_user_id and x.get('senderType')=='creator': x['senderName']=x.get('creatorOrangeName') or 'Creator'
+    # Instagram handles never travel on collaboration objects; the brand reads them from the reveal endpoint.
+    x['senderInstagram']=None; x['receiverInstagram']=None
+    x['revealState']=orange_reveal.derive_state(c)
     return x
 def history(status:str)->dict: return {'statusHistory':{'status':status,'at':datetime.now(timezone.utc).isoformat()}}
 def ensure_party(c,u):
@@ -367,7 +372,7 @@ async def get_brand_profile(current_user=Depends(get_current_user)):
     return BrandProfileFull(**p)
 
 @marketplace_router.get('/creators',response_model=List[CreatorDiscovery])
-async def creators(niche:Optional[str]=None,language:Optional[str]=None,contentType:Optional[str]=None,location:Optional[str]=None,minPrice:Optional[float]=None,maxPrice:Optional[float]=None,barterOnly:Optional[bool]=None,current_user=Depends(get_current_user)):
+async def creators(niche:Optional[str]=None,language:Optional[str]=None,contentType:Optional[str]=None,location:Optional[str]=None,minPrice:Optional[float]=None,maxPrice:Optional[float]=None,barterOnly:Optional[bool]=None,minFollowers:Optional[int]=None,maxFollowers:Optional[int]=None,minEngagement:Optional[float]=None,minRating:Optional[float]=None,current_user=Depends(get_current_user)):
     q={'instagramVerified':True,'isBlacklisted':{'$ne':True},'isVisible':{'$ne':False}}; 
     if niche:q['$or']=[{'niche':niche},{'niches':niche}]
     if language:q['language']=language
@@ -377,7 +382,12 @@ async def creators(niche:Optional[str]=None,language:Optional[str]=None,contentT
     items=await db.creator_profiles.find(q,{'_id':0}).to_list(100)
     if minPrice is not None: items=[x for x in items if x.get('reelPrice',0)>=minPrice]
     if maxPrice is not None: items=[x for x in items if x.get('reelPrice',0)<=maxPrice]
-    return [CreatorDiscovery(id=x['id'],niche=x.get('niche',''),language=x.get('language','English'),contentType=x.get('contentType',''),niches=x.get('niches',[]),reelPrice=x.get('reelPrice',0),storyPrice=x.get('storyPrice',0),postPrice=x.get('postPrice',0),ugcPrice=x.get('ugcPrice') or 0,engagementRate=measured_engagement(x),engagementMeasured=measured_engagement(x) is not None,followersCount=x.get('followersCount') or None,rating=x.get('rating'),totalCollabs=x.get('totalCollabs',0),paidCollabsEnabled=x.get('paidCollabsEnabled',True),barterEnabled=x.get('barterEnabled',True),location=x.get('location','')) for x in items]
+    if minFollowers is not None: items=[x for x in items if (x.get('followersCount') or 0)>=minFollowers]
+    if maxFollowers is not None: items=[x for x in items if (x.get('followersCount') or 0)<=maxFollowers]
+    if minEngagement is not None: items=[x for x in items if (measured_engagement(x) or 0)>=minEngagement]
+    if minRating is not None: items=[x for x in items if (x.get('rating') or 0)>=minRating]
+    names=await orange_identity.usernames_for(db,[x['userId'] for x in items])
+    return [CreatorDiscovery(id=x['id'],orangeUsername=names.get(x['userId']),niche=x.get('niche',''),language=x.get('language','English'),contentType=x.get('contentType',''),niches=x.get('niches',[]),reelPrice=x.get('reelPrice',0),storyPrice=x.get('storyPrice',0),postPrice=x.get('postPrice',0),ugcPrice=x.get('ugcPrice') or 0,engagementRate=measured_engagement(x),engagementMeasured=measured_engagement(x) is not None,followersCount=x.get('followersCount') or None,rating=x.get('rating'),totalCollabs=x.get('totalCollabs',0),paidCollabsEnabled=x.get('paidCollabsEnabled',True),barterEnabled=x.get('barterEnabled',True),location=x.get('location','')) for x in items]
 async def identity_unlocked_between(viewer:dict,profile_user_id:str)->bool:
     if viewer.get('isAdmin') or viewer['id']==profile_user_id: return True
     return bool(await db.campaigns.find_one({'identityUnlocked':True,'$or':[{'senderUserId':viewer['id'],'receiverUserId':profile_user_id},{'senderUserId':profile_user_id,'receiverUserId':viewer['id']}]},{'_id':0,'id':1}))
@@ -391,7 +401,9 @@ async def creator_public_profile(profile_id:str,current_user=Depends(get_current
     owner=x['userId']==current_user['id']
     if not owner and not current_user.get('isAdmin') and (x.get('isVisible') is False or not x.get('instagramVerified')): raise HTTPException(status_code=404,detail='Creator not found')
     unlocked=await identity_unlocked_between(current_user,x['userId'])
-    return PublicCreatorProfile(id=x['id'],name=x.get('name','') if unlocked else f"{x.get('niche') or 'Creator'} creator",identityUnlocked=unlocked,isOwner=owner,bio=x.get('bio',''),location=x.get('location',''),niche=x.get('niche',''),niches=x.get('niches',[]),language=x.get('language','English'),contentType=x.get('contentType',''),reelPrice=x.get('reelPrice',0),storyPrice=x.get('storyPrice',0),postPrice=x.get('postPrice',0),bundlePrice=x.get('bundlePrice',0),carouselPrice=x.get('carouselPrice',0),ugcPrice=x.get('ugcPrice') or 0,paidCollabsEnabled=x.get('paidCollabsEnabled',True),barterEnabled=x.get('barterEnabled',True),instagramVerified=bool(x.get('instagramVerified')),instagramUsername=x.get('instagramUsername') if unlocked else None,profilePhotoUrl=x.get('profilePhotoUrl') if unlocked else None,followersCount=x.get('followersCount') or None,engagementRate=measured_engagement(x),engagementMeasured=measured_engagement(x) is not None,mediaGallery=x.get('mediaGallery',[]),rating=x.get('rating'),totalCollabs=x.get('totalCollabs',0),ratings=await public_ratings(x['userId']))
+    ident=await orange_identity.get(db,x['userId']) or {}; vis=ident.get('visibility') or orange_identity.DEFAULT_VISIBILITY
+    anon=ident.get('username') or f"{x.get('niche') or 'Creator'} creator"
+    return PublicCreatorProfile(id=x['id'],name=x.get('name','') if unlocked and vis.get('showRealName') else anon,orangeUsername=ident.get('username'),interests=ident.get('interests',[]),personality=ident.get('personality',[]),identityUnlocked=unlocked,isOwner=owner,bio=x.get('bio',''),location=x.get('location',''),niche=x.get('niche',''),niches=x.get('niches',[]),language=x.get('language','English'),contentType=x.get('contentType',''),reelPrice=x.get('reelPrice',0),storyPrice=x.get('storyPrice',0),postPrice=x.get('postPrice',0),bundlePrice=x.get('bundlePrice',0),carouselPrice=x.get('carouselPrice',0),ugcPrice=x.get('ugcPrice') or 0,paidCollabsEnabled=x.get('paidCollabsEnabled',True),barterEnabled=x.get('barterEnabled',True),instagramVerified=bool(x.get('instagramVerified')),instagramUsername=x.get('instagramUsername') if unlocked and vis.get('showInstagram') else None,profilePhotoUrl=x.get('profilePhotoUrl') if unlocked and vis.get('showProfilePhoto') else None,followersCount=x.get('followersCount') or None,engagementRate=measured_engagement(x),engagementMeasured=measured_engagement(x) is not None,mediaGallery=x.get('mediaGallery',[]),rating=x.get('rating'),totalCollabs=x.get('totalCollabs',0),ratings=await public_ratings(x['userId']))
 @marketplace_router.get('/brands/{profile_id}',response_model=PublicBrandProfile)
 async def brand_public_profile(profile_id:str,current_user=Depends(get_current_user)):
     x=await db.brand_profiles.find_one({'id':profile_id},{'_id':0})
@@ -431,6 +443,8 @@ async def create_campaign(campaign:CampaignCreate,current_user=Depends(get_curre
     now=datetime.now(timezone.utc); sname=sender.get('brandName') if current_user['role']=='business' else sender.get('name'); rname=receiver.get('name') if campaign.receiverType=='creator' else receiver.get('brandName')
     doc={'id':str(uuid.uuid4()),'senderId':sender['id'],'senderUserId':current_user['id'],'senderType':current_user['role'],'senderName':sname,'senderInstagram':sender.get('instagramUsername'),'receiverId':receiver['id'],'receiverUserId':receiver['userId'],'receiverType':campaign.receiverType,'receiverName':rname,'receiverInstagram':receiver.get('instagramUsername'),'campaignType':campaign.campaignType,'deliverables':campaign.deliverables,'budget':campaign.budget or 0,'productValue':product_value,'barterFee':barter_fee,'timeline':campaign.timeline or '','brief':campaign.brief or '','barterDetails':campaign.barterDetails or '','status':'requested','statusHistory':[{'status':'requested','at':now.isoformat()}],'paymentStatus':'pending','escrowAmount':escrow,'platformCommission':commission,'creatorPayout':payout,'identityUnlocked':False,'chatEnabled':False,'contentLink':None,'linkVerified':False,'shippingDetails':None,'productReceived':False,'deliverableFormat':fmt,'usageRights':usage,'usageRightsFee':usage_fee,'usageRightsEndsAt':None,'partnershipAd':partnership_ad,'adCode':None,'perRedemption':per_redemption,'redemptionCap':redemption_cap,'bonusPool':bonus_pool,'bonusStatus':None,'revisions':[],'createdAt':now.isoformat(),'updatedAt':now.isoformat(),'expiresAt':(now+timedelta(hours=REQUEST_EXPIRY_HOURS)).isoformat()}
     doc['revisionFee']=revisions.fee_for(doc)
+    doc['revealState']=orange_reveal.ANONYMOUS; doc['revealConsent']=None
+    doc['creatorOrangeName']=await orange_identity.username_for(db,creator_user_id(doc))
     await db.campaigns.insert_one(doc); return CampaignResponse(**mask_campaign_identity(doc,current_user['id']))
 @campaign_router.get('/incoming',response_model=List[CampaignResponse])
 async def incoming(current_user=Depends(get_current_user)):
@@ -444,12 +458,15 @@ async def campaign_detail(campaign_id:str,current_user=Depends(get_current_user)
     if not c: raise HTTPException(status_code=404,detail='Campaign not found')
     ensure_party(c,current_user); return CampaignResponse(**mask_campaign_identity(c,current_user['id']))
 @campaign_router.patch('/{campaign_id}/respond')
-async def respond(campaign_id:str,action:Literal['accept','reject']=Query(...),current_user=Depends(get_current_user)):
+async def respond(campaign_id:str,action:Literal['accept','reject']=Query(...),revealConsent:Optional[bool]=Query(None),current_user=Depends(get_current_user)):
     c=await db.campaigns.find_one({'id':campaign_id},{'_id':0});
     if not c: raise HTTPException(status_code=404,detail='Campaign not found')
     if c['receiverUserId']!=current_user['id']: raise HTTPException(status_code=403,detail='Only receiver can respond')
     if c['status']!='requested': raise HTTPException(status_code=400,detail='Campaign already responded to')
-    new='accepted' if action=='accept' else 'cancelled'; await db.campaigns.update_one({'id':campaign_id},{'$set':{'status':new,'updatedAt':datetime.now(timezone.utc).isoformat()},'$push':history(new)}); return {'status':new,'message':'Request accepted. Brand can now pay.' if action=='accept' else 'Request rejected.'}
+    new='accepted' if action=='accept' else 'cancelled'; await db.campaigns.update_one({'id':campaign_id},{'$set':{'status':new,'updatedAt':datetime.now(timezone.utc).isoformat()},'$push':history(new)})
+    # Only the creator's consent counts toward the identity reveal. When a creator pitches a brand, the pitch itself is consent.
+    consent=revealConsent if c['receiverType']=='creator' else True
+    await orange_reveal.on_request_answered(db,c,accepted=action=='accept',consent=consent,actor=current_user); return {'status':new,'message':'Request accepted. Brand can now pay.' if action=='accept' else 'Request rejected.'}
 
 def payment_http_error(exc:PaymentError)->HTTPException: return HTTPException(status_code=exc.status_code,detail=str(exc))
 def active_provider(name:Optional[str]=None):
@@ -490,21 +507,23 @@ async def settle_simulated_order(order_id:str,current_user=Depends(get_current_u
 async def refund_payment(mode,payment_id,amount,c):
     try: return await active_provider(mode).refund(payment_id,int(round(amount*100)),{'campaign_id':c['id'],'reason':'revision round no longer needed'})
     except PaymentError as exc: raise payment_http_error(exc)
+async def refund_declined_reveal(mode,payment_id,amount,c):
+    return await get_provider(db,mode).refund(payment_id,int(round(amount*100)),{'campaign_id':c['id'],'reason':'creator declined identity reveal'})
 async def finalize_verified_payment(c,payment_record,razorpay_payment_id):
     if payment_record.get('paymentType')=='revision_fee': return await revisions.finalize_paid_round(db,c,payment_record,razorpay_payment_id,refund=refund_payment,commission_percent=PLATFORM_COMMISSION_PERCENT)
-    now=datetime.now(timezone.utc).isoformat(); identity=c['campaignType']=='paid'; mode=payment_record.get('mode','razorpay')
+    now=datetime.now(timezone.utc).isoformat(); is_paid=c['campaignType']=='paid'; mode=payment_record.get('mode','razorpay')
     await db.payments.update_one({'id':payment_record['id']},{'$set':{'status':'paid','razorpayPaymentId':razorpay_payment_id,'providerPaymentId':razorpay_payment_id,'signatureVerified':True,'paidAt':now,'updatedAt':now}})
-    await db.campaigns.update_one({'id':c['id']},{'$set':{'status':'paid','paymentStatus':'paid','identityUnlocked':identity,'chatEnabled':True,'razorpayPaymentId':razorpay_payment_id,'paymentProvider':mode,'paymentVerifiedAt':now,'updatedAt':now},'$push':history('paid')})
-    if identity:
+    await db.campaigns.update_one({'id':c['id']},{'$set':{'status':'paid','paymentStatus':'paid','chatEnabled':True,'razorpayPaymentId':razorpay_payment_id,'paymentProvider':mode,'paymentVerifiedAt':now,'updatedAt':now},'$push':history('paid')})
+    if is_paid:
         await ledger.record(db,campaign_id=c['id'],entry_type='funded',amount=payment_record['amount'],provider=mode,payment_id=razorpay_payment_id,meta={'heldFor':'creator payout'})
     else:
         pool=c.get('bonusPool') or 0
         await ledger.record(db,campaign_id=c['id'],entry_type='barter_fee',amount=payment_record['amount']-pool,provider=mode,payment_id=razorpay_payment_id)
         if pool: await ledger.record(db,campaign_id=c['id'],entry_type='funded',amount=pool,provider=mode,payment_id=razorpay_payment_id,meta={'heldFor':'redemption bonus'})
+    # Identity is revealed only through the reveal state machine: verified payment AND creator consent.
+    c=await orange_reveal.on_payment_verified(db,await db.campaigns.find_one({'id':c['id']},{'_id':0})); unlocked=bool(c.get('identityUnlocked'))
     suffix=' (simulated payment, no money moved)' if mode=='simulated' else ''
-    response={'success':True,'status':'paid','provider':mode,'simulated':mode=='simulated','chatEnabled':True,'identityUnlocked':identity,'amountPaid':payment_record['amount'],'paymentType':payment_record['paymentType'],'message':('Payment verified. Funds are held for the creator and chat is unlocked.' if identity else 'Payment verified. Barter fee is paid and chat is unlocked.')+suffix}
-    if identity:
-        sc,rc=identity_and_instagram(c); sp=await db[sc].find_one({'id':c['senderId']},{'_id':0}); rp=await db[rc].find_one({'id':c['receiverId']},{'_id':0}); response['senderInstagram']=sp.get('instagramUsername') if sp else None; response['receiverInstagram']=rp.get('instagramUsername') if rp else None
+    response={'success':True,'status':'paid','provider':mode,'simulated':mode=='simulated','chatEnabled':True,'identityUnlocked':unlocked,'revealState':orange_reveal.derive_state(c),'amountPaid':payment_record['amount'],'paymentType':payment_record['paymentType'],'message':('Payment verified. Funds are held for the creator and chat is unlocked.' if is_paid else 'Payment verified. Barter fee is paid and chat is unlocked.')+suffix}
     return response
 
 @payment_router.post('/campaigns/{campaign_id}/verify')
@@ -541,6 +560,9 @@ async def razorpay_webhook(request:Request):
             c=await db.campaigns.find_one({'id':record['campaignId']},{'_id':0});
             if c and record.get('status')!='paid' and pe.get('status')=='captured' and int(pe.get('amount',0))==int(record.get('amountPaise',0)):
                 await finalize_verified_payment(c,record,payment_id)
+    elif event=='refund.processed':
+        refund_entity=payload.get('payload',{}).get('refund',{}).get('entity',{})
+        if refund_entity.get('id'): await orange_reveal.mark_refunded(db,refund_entity['id'])
     elif event=='payment.failed' and order_id:
         await db.payments.update_many({'razorpayOrderId':order_id},{'$set':{'status':'failed','updatedAt':datetime.now(timezone.utc).isoformat()}})
     return {'ok':True}
@@ -581,8 +603,6 @@ async def verify_link(campaign_id:str,current_user=Depends(get_current_user)):
     if c.get('bonusPool'): update['bonusWindowEndsAt']=deal_terms.redemption_window_end(approved)
     if deal_terms.USAGE_RIGHTS.get(c.get('usageRights') or 'organic',{}).get('days'): update['usageRightsStartsAt']=approved.isoformat(); update['usageRightsEndsAt']=deal_terms.usage_end(approved,c['usageRights'])
     response={'success':True,'message':'Link verified!','status':'link_verified','linkVerified':True,'identityUnlocked':c.get('identityUnlocked',False)}
-    if c['campaignType'] in ['barter_product','barter_service'] and not c.get('identityUnlocked',False):
-        update['identityUnlocked']=True; sc,rc=identity_and_instagram(c); sp=await db[sc].find_one({'id':c['senderId']},{'_id':0}); rp=await db[rc].find_one({'id':c['receiverId']},{'_id':0}); response['identityUnlocked']=True; response['senderInstagram']=sp.get('instagramUsername') if sp else None; response['receiverInstagram']=rp.get('instagramUsername') if rp else None; response['message']='Link verified! Identity unlocked.'
     await db.campaigns.update_one({'id':campaign_id},{'$set':update,'$push':history('link_verified')}); return response
 
 async def release_escrow(c):
@@ -690,8 +710,9 @@ ops_router=build_ops_router(get_db=lambda: db,get_current_user=get_current_user,
 compliance_router=build_compliance_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,creator_user_id=creator_user_id,transfer_to_creator=lambda c,amount: transfer_to_creator(c,amount),refund_to_brand=lambda c,amount: refund_to_brand(c,amount),commission_percent=PLATFORM_COMMISSION_PERCENT)
 revisions_router=build_revisions_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,active_provider=lambda: active_provider(),commission_percent=PLATFORM_COMMISSION_PERCENT)
 brand_insight_router=build_brand_insight_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,creator_user_id=creator_user_id)
+dna_router=build_dna_router(get_db=lambda: db,get_current_user=get_current_user,brand_user_id=brand_user_id,creator_user_id=creator_user_id,refund=lambda mode,pid,amount,c: refund_declined_reveal(mode,pid,amount,c))
 instagram_router=build_instagram_router(get_db=lambda: db,get_current_user=get_current_user,identity_unlocked_between=identity_unlocked_between)
-api_router.include_router(compliance_router); api_router.include_router(revisions_router); api_router.include_router(brand_insight_router); api_router.include_router(instagram_router); api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(genie_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
+api_router.include_router(dna_router); api_router.include_router(compliance_router); api_router.include_router(revisions_router); api_router.include_router(brand_insight_router); api_router.include_router(instagram_router); api_router.include_router(ops_router); api_router.include_router(growth_router); api_router.include_router(genie_router); api_router.include_router(auth_router); api_router.include_router(creator_router); api_router.include_router(business_router); api_router.include_router(marketplace_router); api_router.include_router(campaign_router); api_router.include_router(payment_router); api_router.include_router(message_router); api_router.include_router(admin_router)
 app.include_router(api_router)
 app.add_api_route('/api/health',hardening.health_route(lambda: db),methods=['GET'])
 app.add_api_route('/api/live',lambda: {'status':'ok'},methods=['GET'])  # process is up; used by the host's health check
@@ -705,6 +726,7 @@ async def startup():
         await db.campaigns.create_index('id',unique=True); await db.campaigns.create_index('senderUserId'); await db.campaigns.create_index('receiverUserId')
         await db.messages.create_index([('campaignId',1),('createdAt',1)]); await db.ratings.create_index('targetId'); await db.payments.create_index('razorpayOrderId')
         await db.agent_runs.create_index([('brandUserId',1),('createdAt',-1)]); await db.agent_steps.create_index([('runId',1),('order',1)]); await db.campaigns.create_index('growthCampaignId',sparse=True)
+        await orange_identity.ensure_indexes(db)
         await db.tracking_links.create_index('slug',unique=True); await db.tracking_links.create_index('couponCode',unique=True); await db.tracking_links.create_index('campaignId'); await db.attribution_events.create_index([('trackingId',1),('type',1)]); await db.saved_creators.create_index([('brandUserId',1),('creatorProfileId',1)],unique=True); await db.ledger_entries.create_index('campaignId')
     except Exception as exc: logger.warning('DATABASE PROBLEM: %s',hardening.explain_db_error(exc))
     logger.info('Orange API started')

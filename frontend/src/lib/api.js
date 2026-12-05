@@ -146,6 +146,9 @@ export const marketplaceAPI = {
     if (filters.minPrice) params.append('minPrice', filters.minPrice);
     if (filters.maxPrice) params.append('maxPrice', filters.maxPrice);
     if (filters.barterOnly) params.append('barterOnly', filters.barterOnly);
+    if (filters.minFollowers) params.append('minFollowers', filters.minFollowers);
+    if (filters.maxFollowers) params.append('maxFollowers', filters.maxFollowers);
+    if (filters.minEngagement) params.append('minEngagement', filters.minEngagement);
     return api.get(`/marketplace/creators?${params.toString()}`);
   },
   getCreator: (id) => api.get(`/marketplace/creators/${id}`),
@@ -164,7 +167,8 @@ export const campaignAPI = {
   getIncoming: () => api.get('/campaigns/incoming'),
   getOutgoing: () => api.get('/campaigns/outgoing'),
   getById: (id) => api.get(`/campaigns/${id}`),
-  respond: (id, action) => api.patch(`/campaigns/${id}/respond?action=${action}`),
+  // revealConsent: the creator agrees to share their identity with this brand once payment is verified.
+  respond: (id, action, revealConsent) => api.patch(`/campaigns/${id}/respond?action=${action}${revealConsent === undefined ? '' : `&revealConsent=${!!revealConsent}`}`),
   pay: (id) => openRazorpayPayment(id),
   createPaymentOrder: (id) => api.post(`/payments/campaigns/${id}/order`),
   verifyPayment: (id, data) => api.post(`/payments/campaigns/${id}/verify`, data),
@@ -178,6 +182,24 @@ export const campaignAPI = {
   complete: (id) => api.post(`/campaigns/${id}/complete`),
   rate: (id, rating, feedback) => api.post(`/campaigns/${id}/rate?rating=${rating}&feedback=${encodeURIComponent(feedback)}`),
   report: (id, reason) => api.post(`/campaigns/${id}/report?reason=${encodeURIComponent(reason)}`),
+};
+// Orange DNA: the creator's Orange name, interests and personality.
+export const dnaAPI = {
+  options: () => api.get('/dna/options'),
+  me: () => api.get('/dna/me'),
+  suggestions: (choices, round = 0) => api.post('/dna/suggestions', { ...choices, round }),
+  availability: (username) => api.get(`/dna/availability?username=${encodeURIComponent(username)}`),
+  claim: (username, choices) => api.post('/dna/claim', { username, ...choices }),
+  updateTraits: (choices) => api.patch('/dna/me', choices),
+  setVisibility: (visibility) => api.put('/dna/visibility', visibility),
+};
+// Paid identity reveal. The server decides what is unlocked; the UI only shows it.
+export const revealAPI = {
+  status: (campaignId) => api.get(`/reveal/campaigns/${campaignId}`),
+  decide: (campaignId, decision) => api.post(`/reveal/campaigns/${campaignId}/decision`, { decision }),
+  identity: (campaignId) => api.get(`/reveal/campaigns/${campaignId}/identity`),
+  requests: () => api.get('/reveal/requests'),
+  accessLog: () => api.get('/reveal/access-log'),
 };
 export const messagesAPI = {
   getMessages: (campaignId) => api.get(`/messages/${campaignId}`),

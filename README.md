@@ -61,7 +61,7 @@ A small "Ask me anything" genie sits in the bottom-right corner of every page (h
 - **The signed-in person's own data**: their profile and their collaborations, with status, amounts and the next step.
 - **An anonymous marketplace overview**: creator counts by city and niche and typical prices, as Find creators shows.
 
-It is never given another person's name, handle, contact details or earnings; the other side of a collaboration is just "the business" or "the creator". With `ANTHROPIC_API_KEY` set it answers with the Claude API; without it, or if the AI call fails, it answers from written rules. Route: `POST /api/genie/ask` (signed in or out, 40 questions an hour per IP).
+It follows Orange DNA: it knows creators only by their Orange name and explains the reveal rule (payment verified and the creator agrees). It is never given another person's real name, Instagram, contact details or earnings, even after a reveal; a creator can see their own Orange name and each collaboration's reveal state. With `ANTHROPIC_API_KEY` set it answers with the Claude API; without it, or if the AI call fails, it answers from written rules. Route: `POST /api/genie/ask` (signed in or out, 40 questions an hour per IP).
 
 ## Payment providers
 

@@ -1,4 +1,4 @@
-import { MapPin, Star, Users, Heart } from 'lucide-react';
+import { MapPin, Star, Users, Heart, Lock } from 'lucide-react';
 import { Button } from '../ui/button';
 import { formatINR, formatCount } from '../../lib/format';
 
@@ -23,7 +23,8 @@ const CreatorCard = ({ creator, onView, onPropose, saved, onToggleSave, children
         )}
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <p className="font-display text-lg leading-tight text-ink">{creator.name || `${creator.niche || 'Local'} creator`}</p>
+        <p className="font-display text-lg leading-tight text-ink">{creator.orangeUsername || creator.name || `${creator.niche || 'Local'} creator`}</p>
+        {(creator.identityProtected || creator.orangeUsername) && <p className="mt-0.5 flex items-center gap-1 text-[11px] text-plum-700" data-testid="identity-protected"><Lock className="h-3 w-3" />Identity protected</p>}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {creator.location && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{creator.location}</span>}
           {creator.language && <span>{creator.language}</span>}

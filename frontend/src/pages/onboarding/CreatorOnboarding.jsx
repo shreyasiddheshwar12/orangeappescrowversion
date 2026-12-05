@@ -13,7 +13,9 @@ import { Textarea } from '../../components/ui/textarea';
 import { Switch } from '../../components/ui/switch';
 import { Badge } from '../../components/ui/badge';
 import { Progress } from '../../components/ui/progress';
-import { creatorAPI, uploadAPI, instagramAPI, getErrorMessage } from '../../lib/api';
+import { creatorAPI, uploadAPI, instagramAPI, dnaAPI, getErrorMessage } from '../../lib/api';
+import OrangeDNA from '../../components/orange/dna/OrangeDNA';
+import { LogoMark } from '../../components/orange/Logo';
 import { useAuth } from '../../lib/auth';
 import { toast } from 'sonner';
 
@@ -31,6 +33,11 @@ const CreatorOnboarding = () => {
   const [uploading, setUploading] = useState(false);
   const [verifyingInstagram, setVerifyingInstagram] = useState(false);
   const [instagramVerified, setInstagramVerified] = useState(false);
+  // Orange DNA comes first. undefined = checking, null = not chosen yet.
+  const [orangeIdentity, setOrangeIdentity] = useState(undefined);
+  useEffect(() => {
+    dnaAPI.me().then(({ data }) => setOrangeIdentity(data.identity)).catch(() => setOrangeIdentity(null));
+  }, []);
 
   // Form data
   const [formData, setFormData] = useState({
@@ -600,9 +607,21 @@ const CreatorOnboarding = () => {
     }
   };
 
+  if (orangeIdentity === undefined) {
+    return <div className="flex min-h-screen items-center justify-center bg-background" aria-busy="true"><LogoMark size={40} className="animate-pulse" /></div>;
+  }
+  if (orangeIdentity === null) {
+    return (
+      <div className="min-h-screen gradient-hero px-4 py-10 sm:px-6">
+        <div className="surface mx-auto max-w-2xl p-6 shadow-card sm:p-10"><OrangeDNA onDone={setOrangeIdentity} /></div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen gradient-hero py-10 px-4 sm:px-6">
       <div className="max-w-lg mx-auto">
+        <p className="mb-4 text-center text-sm text-muted-foreground" data-testid="orange-name-banner">You're <span className="font-display text-base text-orange-700">{orangeIdentity.username}</span> on Orange. Now the details brands look at.</p>
         {/* Progress */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-3">

@@ -41,7 +41,7 @@ def test_answers_signed_out_with_written_rules(client):
 
 def test_identity_questions_never_leak(client):
     answer = ask(client, "who is this creator, give me their real name and phone").json()["answer"]
-    assert "anonymous" in answer.lower()
+    assert "orange name" in answer.lower() and "creator agrees" in answer
 
 
 def test_validation(client):
@@ -63,7 +63,7 @@ def test_signed_in_rules_mode_lists_own_collaborations(client):
     }).json()
     answer = ask(client, "what's the status of my collaborations?", brand_token).json()["answer"]
     assert camp["id"][:6] in answer and "1 reel" in answer
-    assert "Sneha" not in answer
+    assert "Sneha" not in answer and "sneha" not in answer.lower()
 
 
 def test_ai_mode_gets_rules_own_data_and_no_one_elses_identity(client, monkeypatch):
@@ -108,3 +108,36 @@ def test_rate_limited(client):
     for _ in range(genie.hardening.genie_limit.limit):
         assert ask(client, "fees?").status_code == 200
     assert ask(client, "fees?").status_code == 429
+
+
+def test_genie_follows_orange_dna_rules(client, monkeypatch):
+    """The business sees the Orange name and reveal state, never the real identity, even after paying
+    while the creator hasn't agreed. The creator sees their own Orange name."""
+    import test_orange_dna as dna
+
+    ct, profile = dna.creator(client)
+    bt = dna.brand(client)
+    camp = dna.request(client, bt, profile)
+    dna.accept(client, ct, camp["id"], consent=None)
+    dna.pay(client, bt, camp["id"])
+    seen = []
+
+    async def fake_chat(system, messages, **kw):
+        seen.append(system + "\n".join(m["content"] for m in messages))
+        return "ok"
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(llm, "chat", fake_chat)
+    ask(client, "who is the creator on my reel? what's their instagram?", bt)
+    business_view = seen[-1]
+    assert "Zestella" in business_view and "creator consent pending" in business_view
+    dna.assert_no_identity(business_view)
+
+    ask(client, "what's my orange name?", ct)
+    assert "Their Orange name: Zestella" in seen[-1]
+
+    # Without AI, identity questions explain the reveal rule.
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    answer = ask(client, "tell me the creator's real name", bt).json()["answer"]
+    assert "Orange name" in answer
+    dna.assert_no_identity(answer)

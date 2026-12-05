@@ -22,7 +22,7 @@ jobs:
       - name: Compile backend
         run: python -m py_compile server.py app.py e2e_patch.py
       - name: Run backend smoke tests
-        run: python -m pytest -q test_api_smoke.py test_e2e_hardening.py test_core_loop.py test_growth.py test_stage5.py test_production.py test_instagram.py test_deal_terms.py test_pay_per_redemption.py test_brand_insight.py test_revisions.py
+        run: python -m pytest -q test_api_smoke.py test_e2e_hardening.py test_core_loop.py test_growth.py test_stage5.py test_production.py test_instagram.py test_deal_terms.py test_pay_per_redemption.py test_brand_insight.py test_revisions.py test_orange_dna.py test_genie.py
 
   frontend:
     runs-on: ubuntu-latest
@@ -38,6 +38,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
         run: npm ci --legacy-peer-deps
+      - name: Run frontend unit tests
+        run: CI=true npx craco test --watchAll=false
       - name: Build frontend
         env:
           REACT_APP_BACKEND_URL: http://localhost:8000

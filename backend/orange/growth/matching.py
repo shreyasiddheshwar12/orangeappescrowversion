@@ -128,6 +128,7 @@ async def rank_creators(db, brief: dict, *, limit: int = 8) -> list[dict]:
     """Rank visible, verified creators for a brief. Hard filters: not blacklisted, visible, verified."""
     q = {"instagramVerified": True, "isBlacklisted": {"$ne": True}, "isVisible": {"$ne": False}}
     creators = await db.creator_profiles.find(q, {"_id": 0}).to_list(500)
+    names = {d["userId"]: d["username"] for d in await db.orange_identities.find({"userId": {"$in": [c["userId"] for c in creators]}}, {"_id": 0, "userId": 1, "username": 1}).to_list(None)}
     results = []
     for c in creators:
         uid = c["userId"]
@@ -141,8 +142,10 @@ async def rank_creators(db, brief: dict, *, limit: int = 8) -> list[dict]:
             continue  # wrong niche entirely: never recommend
         results.append({
             "creatorId": c["id"],
-            "name": c.get("name", ""),
-            "instagramUsername": c.get("instagramUsername"),
+            # Brands see the Orange name only. Real names and handles wait for a paid, consented reveal.
+            "name": names.get(uid) or f"{c.get('niche') or 'Local'} creator",
+            "orangeUsername": names.get(uid),
+            "identityProtected": True,
             "niche": c.get("niche", ""),
             "location": c.get("location", ""),
             "language": c.get("language", ""),

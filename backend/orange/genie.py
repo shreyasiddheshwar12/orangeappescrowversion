@@ -46,7 +46,9 @@ How a collaboration works:
 5. On approval the business completes the collaboration and Orange releases the payout to the creator. Both sides rate each other.
 Orange keeps a {commission_percent:g}% platform fee from the creator's fee. Payments outside Orange aren't protected, and chat flags phone numbers and emails.
 
-Creators stay anonymous while browsing: businesses see niche, city, prices and numbers, not the name or handle. For paid deals the identity unlocks after payment; for barter deals after the content is verified.
+Orange DNA (anonymous identity): every creator is known on Orange by an Orange name such as "Saffyloo" or "Glowrex", not their real name or Instagram handle. Creators pick it from generated names (based on up to 3 interests and 1-2 personality traits) or type their own: letters only, unique, not their Instagram handle, and not a brand name. The first name change is free, then one change every 30 days; old names stay reserved.
+Before a reveal, businesses see the Orange name, niche, interests, city, language, followers, measured engagement, rates, portfolio, ratings, completed collaborations and TrustScore. Real name, Instagram, profile photo, email and phone stay hidden.
+A reveal shares the creator's identity with that one business only, and only when BOTH are true: the business's payment (paid fee or barter fee) is verified by Orange's server, and the creator agrees. The creator can agree when accepting, or later, and chooses what a reveal shares (real name, Instagram, photo). If a creator declines the reveal after payment but before submitting content, the collaboration is cancelled and the business gets a full refund. If they decline after submitting content, the work continues anonymously with no refund. Other businesses still see the creator anonymously. Creators can see which businesses can view their identity and how often they looked.
 
 Deal types:
 - Paid: a fixed fee for a reel, story, post, carousel, bundle or UGC.
@@ -124,6 +126,8 @@ async def account_context(db, user: dict) -> str:
         p = await db.creator_profiles.find_one({"userId": uid}, {"_id": 0}) or {}
         if p:
             prices = ", ".join(f"{k.replace('Price', '')} {_money(p[k])}" for k in ("reelPrice", "storyPrice", "postPrice", "carouselPrice", "bundlePrice", "ugcPrice") if p.get(k))
+            dna = await db.orange_identities.find_one({"userId": uid}, {"_id": 0, "username": 1}) or {}
+            lines.append(f"Their Orange name: {dna.get('username') or 'not created yet (they can create their Orange DNA from the dashboard)'}.")
             lines.append(f"Their profile: {p.get('name', '')}, {p.get('niche') or ', '.join(p.get('niches') or [])} creator in {p.get('location') or 'no city set'}. Prices: {prices or 'not set'}. "
                          f"Paid collabs {'on' if p.get('paidCollabsEnabled', True) else 'off'}, barter {'on' if p.get('barterEnabled', True) else 'off'}. "
                          f"Instagram {'connected' if p.get('instagramVerified') else 'not connected'}. Rating {p.get('rating') or 'none yet'}.")
@@ -152,6 +156,10 @@ async def account_context(db, user: dict) -> str:
                 bits.append(f"their payout {_money(c['creatorPayout'])}" + (f" ({c['payoutStatus']})" if c.get("payoutStatus") else ""))
             if c.get("perRedemption"):
                 bits.append(f"pay per redemption {_money(c['perRedemption'])} each, cap {c.get('redemptionCap')}")
+            if c.get("revealState"):
+                bits.append(f"identity reveal {c['revealState'].lower().replace('_', ' ')}")
+            if side == "business" and c.get("creatorOrangeName"):
+                bits.append(f"creator's Orange name {c['creatorOrangeName']}")
             if c.get("revisions"):
                 bits.append(f"{len(c['revisions'])} revision round(s)")
             step = NEXT_STEP[side].get(c.get("status"))
@@ -194,7 +202,7 @@ Keep answers short: two to five sentences, or a few bullets for steps. Plain wor
 
 You also get the person's own account details (their profile and their collaborations, with the next step for each) and an anonymous overview of the marketplace. Use them to answer questions like "where is my payout?" or "are there food creators in Pune?". Refer to a collaboration by its deliverable and short reference (like #a1b2c3).
 
-Privacy is strict. You are never given another person's name, handle, contact details or earnings, and you never guess at them. If someone asks who a creator really is, for a creator's name, handle, phone, email, earnings or location, or anything else private about another user, say kindly that Orange keeps that private and explain when identity unlocks (after payment for paid deals, after the content is verified for barter). Don't help anyone contact people outside Orange or avoid Orange's payments.
+Privacy is strict. You are never given another person's name, handle, contact details or earnings, and you never guess at them. If someone asks who a creator really is, for a creator's real name, Instagram handle, photo, phone, email or earnings, or anything else private about another user, say kindly that Orange keeps that private and explain the reveal rule (payment verified and the creator agrees, then visible to that business only, inside the collaboration). Never guess at a real identity behind an Orange name. Don't help anyone contact people outside Orange or avoid Orange's payments.
 
 {audience}
 
@@ -234,8 +242,8 @@ ANSWERS = [
      "**TrustScore** (0 to 100) is built only from completed work: on-time delivery, ratings, completion, revision rounds, response time and repeat brands. It shows \"New\" until {min_completed} collaborations are done."),
     (("growth", "assistant", "plan", "find creator", "which creator", "shortlist", "recommend"),
      "Businesses can open the **Growth Assistant**, type a goal like \"more students visiting this month\" and a budget, and get a plan plus a shortlist of creators with why each one fits. Nothing is sent until you approve it."),
-    (("identity", "who is", "real name", "anonymous", "handle", "phone", "contact", "email", "instagram id"),
-     "Creators stay **anonymous** while you browse, so you choose on fit and numbers. For paid deals the identity unlocks after payment; for barter, after the content is verified. Orange never shares anyone's private details."),
+    (("identity", "who is", "real name", "anonymous", "handle", "phone", "contact", "email", "instagram id", "reveal", "orange name", "dna"),
+     "Creators are known by an **Orange name** (their Orange DNA), so you choose on fit and numbers. A creator's real name and Instagram are shared with a business only after its payment is verified **and** the creator agrees, and only with that business. Orange never shares anyone's private details."),
     (("usage", "rights", "ad code", "partnership ad", "boost", "run as ad", "repost"),
      "You can add **usage rights**: brand may repost (+25%), or run the content as an ad for 30 days (+30%) or 90 days (+50%). For a partnership ad the creator adds an ad code from Instagram."),
     (("asci", "#ad", "disclos", "label", "paid partnership"),
