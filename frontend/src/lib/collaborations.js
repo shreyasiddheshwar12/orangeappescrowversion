@@ -42,6 +42,10 @@ export const amountFor = (c) => (c.campaignType === 'paid' ? c.escrowAmount || c
  */
 export const nextStep = (c, role, { incoming } = {}) => {
   const business = role === 'business';
+  // Orange DNA: after payment, the creator decides whether this brand may see who they are.
+  if (!business && c.revealState === 'CREATOR_CONSENT_PENDING') {
+    return { who: 'you', label: 'The brand paid. Decide whether to share your identity', action: 'reveal' };
+  }
   switch (c.status) {
     case 'requested':
       return incoming

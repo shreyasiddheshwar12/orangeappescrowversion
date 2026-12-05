@@ -12,6 +12,8 @@ import BrandCard from '../../components/orange/BrandCard';
 import RequestDialog from '../../components/orange/RequestDialog';
 import BarterTaxCard from '../../components/orange/BarterTaxCard';
 import InstagramCard from '../../components/orange/InstagramCard';
+import OrangeIdentityCard from '../../components/orange/dna/OrangeIdentityCard';
+import { RevealCenter } from '../../components/orange/dna/Reveal';
 import { Button } from '../../components/ui/button';
 import { Switch } from '../../components/ui/switch';
 import { creatorAPI, marketplaceAPI, getErrorMessage } from '../../lib/api';
@@ -158,6 +160,10 @@ const CreatorDashboard = () => {
               </label>
             </div>
           </div>
+
+          <OrangeIdentityCard />
+
+          <RevealCenter onOpen={(id) => { const c = all.find((x) => x.id === id); if (c) setOpenCollab(c); }} />
 
           <InstagramCard profileId={profile?.id} />
 

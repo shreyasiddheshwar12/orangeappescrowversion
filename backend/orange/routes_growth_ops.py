@@ -42,14 +42,18 @@ def build_router(*, get_db: Callable, get_current_user: Callable, ensure_party: 
         bp = await db.brand_profiles.find_one({"userId": brand_user_id(c)}, {"_id": 0, "brandName": 1})
         return (cp or {}).get("name", ""), (bp or {}).get("brandName", "")
 
+    async def code_stem(c: dict) -> str:
+        # Coupon codes are seen by the brand and its customers, so they use the Orange name, never the real one.
+        ident = await get_db().orange_identities.find_one({"userId": creator_user_id(c)}, {"_id": 0, "username": 1})
+        return (ident or {}).get("username") or "ORANGE"
+
     # --- Attribution -------------------------------------------------------
     @r.get("/campaigns/{campaign_id}/tracking")
     async def get_tracking(campaign_id: str, user=Depends(get_current_user)):
         c = await campaign_for(campaign_id, user)
         if c["status"] not in tracking.TRACKABLE:
             raise HTTPException(status_code=400, detail="Tracking starts once the creator accepts")
-        creator_name, _ = await names(c)
-        t = await tracking.ensure(get_db(), {"id": c["id"], "brandUserId": brand_user_id(c), "creatorUserId": creator_user_id(c)}, creator_name)
+        t = await tracking.ensure(get_db(), {"id": c["id"], "brandUserId": brand_user_id(c), "creatorUserId": creator_user_id(c)}, await code_stem(c))
         return {**link_for(t), **await tracking.stats(get_db(), t["id"])}
 
     @r.patch("/campaigns/{campaign_id}/tracking")
@@ -151,6 +155,8 @@ def build_router(*, get_db: Callable, get_current_user: Callable, ensure_party: 
                 continue
             history = by_creator.get(pid, [])
             unlocked = any(c.get("identityUnlocked") for c in history)
+            ident = await db.orange_identities.find_one({"userId": p["userId"]}, {"_id": 0}) or {}
+            vis = ident.get("visibility") or {}
             done = [c for c in history if c["status"] == "completed"]
             ratings = [given[c["id"]] for c in done if c["id"] in given]
             redemptions = 0
@@ -160,8 +166,9 @@ def build_router(*, get_db: Callable, get_current_user: Callable, ensure_party: 
                     redemptions += (await tracking.stats(db, t["id"]))["redemptions"]
             out.append({
                 "creatorId": pid, "saved": pid in saved,
-                "name": p.get("name") if unlocked else f"{p.get('niche') or 'Local'} creator",
-                "instagramUsername": p.get("instagramUsername") if unlocked else None,
+                "name": p.get("name") if unlocked and vis.get("showRealName", True) else (ident.get("username") or f"{p.get('niche') or 'Local'} creator"),
+                "orangeUsername": ident.get("username"),
+                "instagramUsername": p.get("instagramUsername") if unlocked and vis.get("showInstagram", True) else None,
                 "niche": p.get("niche", ""), "location": p.get("location", ""), "reelPrice": p.get("reelPrice", 0),
                 "collaborations": len(history), "completed": len(done), "yourRating": round(sum(ratings) / len(ratings), 1) if ratings else None,
                 "redemptions": redemptions, "lastCompletedId": done[0]["id"] if done else None,

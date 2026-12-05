@@ -37,7 +37,7 @@ const BusinessDashboard = () => {
   const [profileLoading, setProfileLoading] = useState(true);
   const [creators, setCreators] = useState([]);
   const [creatorsLoading, setCreatorsLoading] = useState(false);
-  const [filters, setFilters] = useState({ niche: 'All', location: '', barterOnly: false });
+  const [filters, setFilters] = useState({ niche: 'All', location: '', barterOnly: false, minFollowers: 'any', minEngagement: 'any' });
   const [proposeTo, setProposeTo] = useState(null);
   const [openCollab, setOpenCollab] = useState(null);
   const [campaignFilter, setCampaignFilter] = useState('active');
@@ -69,6 +69,8 @@ const BusinessDashboard = () => {
       if (f.niche && f.niche !== 'All') q.niche = f.niche;
       if (f.location.trim()) q.location = f.location.trim();
       if (f.barterOnly) q.barterOnly = true;
+      if (f.minFollowers && f.minFollowers !== 'any') q.minFollowers = f.minFollowers;
+      if (f.minEngagement && f.minEngagement !== 'any') q.minEngagement = f.minEngagement;
       const res = await marketplaceAPI.discoverCreators(q);
       setCreators(res.data);
     } catch {
@@ -212,17 +214,25 @@ const BusinessDashboard = () => {
 
       {view === 'discover' && (
         <div className="space-y-8 animate-fade-in">
-          <PageHeader eyebrow="Marketplace" title="Find creators" description="Names and handles unlock once a collaboration is paid. Rates, location and reviews are visible now." />
-          <div className="surface flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+          <PageHeader eyebrow="Marketplace" title="Find creators" description="Creators appear by their Orange name. Real names and handles unlock after a verified payment and the creator's consent. Audience, rates and reviews are visible now." />
+          <div className="surface flex flex-col gap-3 p-3 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground"><SlidersHorizontal className="h-4 w-4" />Filters</div>
             <Select value={filters.niche} onValueChange={(v) => setFilters((f) => ({ ...f, niche: v }))}>
               <SelectTrigger className="sm:w-44" data-testid="niche-filter"><SelectValue placeholder="Niche" /></SelectTrigger>
               <SelectContent>{NICHES.map((n) => <SelectItem key={n} value={n}>{n === 'All' ? 'All niches' : n}</SelectItem>)}</SelectContent>
             </Select>
             <Input className="sm:w-56" placeholder="Area or city, e.g. Baner" value={filters.location} onChange={(e) => setFilters((f) => ({ ...f, location: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && loadCreators(filters)} data-testid="location-filter" />
+            <Select value={filters.minFollowers} onValueChange={(v) => setFilters((f) => ({ ...f, minFollowers: v }))}>
+              <SelectTrigger className="sm:w-36" data-testid="audience-filter"><SelectValue placeholder="Audience" /></SelectTrigger>
+              <SelectContent>{[['any', 'Any audience'], ['1000', '1K+ followers'], ['10000', '10K+ followers'], ['50000', '50K+ followers'], ['100000', '100K+ followers']].map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={filters.minEngagement} onValueChange={(v) => setFilters((f) => ({ ...f, minEngagement: v }))}>
+              <SelectTrigger className="sm:w-40" data-testid="engagement-filter"><SelectValue placeholder="Engagement" /></SelectTrigger>
+              <SelectContent>{[['any', 'Any engagement'], ['2', '2%+ engagement'], ['4', '4%+ engagement'], ['6', '6%+ engagement']].map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
+            </Select>
             <label className="flex items-center gap-2 px-1 text-sm"><Switch checked={filters.barterOnly} onCheckedChange={(v) => setFilters((f) => ({ ...f, barterOnly: v }))} />Barter only</label>
             <div className="flex gap-2 sm:ml-auto">
-              <Button variant="ghost" onClick={() => { const f = { niche: 'All', location: '', barterOnly: false }; setFilters(f); loadCreators(f); }}>Reset</Button>
+              <Button variant="ghost" onClick={() => { const f = { niche: 'All', location: '', barterOnly: false, minFollowers: 'any', minEngagement: 'any' }; setFilters(f); loadCreators(f); }}>Reset</Button>
               <Button onClick={() => loadCreators(filters)} data-testid="apply-filters-btn">Apply</Button>
             </div>
           </div>
