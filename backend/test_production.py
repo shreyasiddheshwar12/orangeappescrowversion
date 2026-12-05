@@ -112,3 +112,12 @@ def test_health_says_why_the_database_is_down(client, monkeypatch):
     r = client.get("/api/health")
     assert r.status_code == 503 and "username or password" in r.json()["detail"]
     assert client.get("/api/live").json() == {"status": "ok"}
+
+
+def test_common_mongo_url_paste_mistakes_are_forgiven():
+    good = "mongodb+srv://u:p@cluster0.abc.mongodb.net/?retryWrites=true"
+    for raw in (good, f"  {good} ", f'"{good}"', f"MONGO_URL={good}", f"MONGO_URL='{good}'\n"):
+        assert hardening.clean_mongo_url(raw) == good
+    from pymongo.errors import InvalidURI
+    msg = hardening.explain_db_error(InvalidURI("Invalid URI scheme: URI must begin with 'mongodb://' or 'mongodb+srv://'"))
+    assert "must start with mongodb+srv://" in msg

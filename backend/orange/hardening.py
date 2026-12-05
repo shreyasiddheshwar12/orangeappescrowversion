@@ -105,6 +105,14 @@ growth_limit = RateLimit("growth", 10, 3600)
 ALL_LIMITS = (login_limit, signup_limit, redeem_limit, growth_limit)
 
 
+def clean_mongo_url(raw: str) -> str:
+    """Forgive common paste mistakes: spaces, quotes, and a leading 'MONGO_URL='."""
+    value = (raw or "").strip().strip('"').strip("'").strip()
+    if value.upper().startswith("MONGO_URL="):
+        value = value.split("=", 1)[1].strip().strip('"').strip("'").strip()
+    return value
+
+
 def explain_db_error(exc: Exception) -> str:
     """Plain-language reason the database can't be used. Never includes the link or password."""
     text = str(exc).lower()
@@ -114,6 +122,9 @@ def explain_db_error(exc: Exception) -> str:
                 "edit the user, autogenerate a new password, and put it in MONGO_URL in place of the old one (no < > brackets).")
     if "dns" in text or "does not exist" in text or "nodename" in text or "name or service not known" in text:
         return "The cluster address in MONGO_URL doesn't exist. Copy the link again from Atlas: Connect > Drivers."
+    if "scheme" in text or "must begin with" in text:
+        return ("MONGO_URL must start with mongodb+srv:// . In Render > Environment, empty the MONGO_URL box completely "
+                "and paste the link from Atlas (Connect > Drivers) with your password in place of <db_password>.")
     if name in ("ConfigurationError", "InvalidURI") or "invalid uri" in text or "must be escaped" in text:
         return ("MONGO_URL isn't a valid link. It must start with mongodb+srv:// and the password can't contain @ : / ? # [ ]. "
                 "Autogenerate a new password in Atlas if it does.")
